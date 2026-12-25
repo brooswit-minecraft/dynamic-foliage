@@ -4,7 +4,8 @@ A NeoForge 1.21.1 mod for servers and clients.
 
 - Everything passes through leaves: players, mobs, items, arrows, falling blocks and vehicles.
 - Moving [Sable](https://github.com/ryanhcode/sable) bodies feel a light drag where they really touch the
-  leaves. A vehicle that brushes leaves with its left side is pulled a little to the left.
+  leaves. Leaves on one side of a floating or falling body turn it to that side; a car on its wheels is slowed but
+  keeps its heading.
 
 This is a prototype under review. Nothing has been released.
 
