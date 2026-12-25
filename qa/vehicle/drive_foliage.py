@@ -109,7 +109,7 @@ def drive(name, base, work, vehicle, neoforge, project):
         store = base / "aside" / mods.parent.name
         store.mkdir(parents=True, exist_ok=True)
         for jar in [*mods.glob("PassableFoliage-*.jar"), *mods.glob("Kiwi-*.jar")]:
-            shutil.move(jar, store)
+            shutil.move(jar, store / jar.name)
         if mods.parent.name not in compare.STATE.setdefault("scanned", set()):
             compare.STATE["scanned"].add(mods.parent.name)
             print("NEEDS in", mods.parent.name, flush=True)
@@ -122,13 +122,15 @@ def drive(name, base, work, vehicle, neoforge, project):
                 shutil.copy(jar, mods)
         elif kind == "ours":
             shutil.copy(OURS, mods)
+    print("LANE", name, "kind", kind, flush=True)
     result = original(name, base, work, vehicle, neoforge, project)
     folder = work / "logs" / name.replace("@", "-")
     loaded = compare.world.loaded_mods(folder, "server")
     compare.require(("dynamicfoliage" in loaded) == (kind == "ours"), f"{name}: our mod loaded: {'dynamicfoliage' in loaded}")
     compare.require(("passablefoliage" in loaded) == (kind == "passable"), f"{name}: Passable Foliage loaded")
     data = list(csv.DictReader((folder / "quad-trace.csv").open(encoding="utf-8")))
-    data = [{key: float(value) for key, value in row.items()} for row in data]
+    used = ("tick", "x", "y", "z", "yaw", "rollDeg", "upY", "workMs")
+    data = [{key: float(row[key]) for key in used} for row in data]
     speeds = [math.hypot(b["x"] - a["x"], b["z"] - a["z"]) * 20 for a, b in zip(data, data[4:])]
     speeds = [each / 4 for each in speeds]
     table = {}

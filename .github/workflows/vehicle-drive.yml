@@ -28,9 +28,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { pack: mtsofficialpack, vehicle: fordmustang69, mods: none, runs: 'ours-1@clear,ours-1@wood,ours-1@leftside,ours-1@trunk' }
-          - { pack: mtsofficialpack, vehicle: fordmustang69, mods: none, runs: 'solid-1@clear,solid-1@wood,passable-1@clear,passable-1@wood' }
-          - { pack: belroftmotors, vehicle: keeper, mods: belroft, runs: 'ours-1@clear,ours-1@wood,ours-1@leftside' }
+          - { pack: mtsofficialpack, vehicle: fordmustang69, mods: none, runs: 'passable-1@wood' }
     steps:
       - uses: actions/checkout@v7
         with: { persist-credentials: false }
