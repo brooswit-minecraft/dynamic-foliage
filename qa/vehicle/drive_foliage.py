@@ -23,7 +23,7 @@ import compare  # noqa: E402
 OURS = Path(os.environ["OUR_JAR"]).resolve()
 # How the leaves behave: the pack without any foliage mod, with today's Passable Foliage, with ours.
 KINDS = ("solid", "passable", "ours")
-compare.RUNS.update({kind: ("base", None) for kind in KINDS})
+compare.RUNS.update({f"{kind}-1": ("base", None) for kind in KINDS})
 WOOD = (1010, 1070)
 LANES = {"clear": 95, "wood": 130, "leftside": 165, "trunk": 200}
 compare.SCENES.update({name: (x, (), False) for name, x in LANES.items()})
@@ -103,14 +103,16 @@ original = compare.drive
 
 
 def drive(name, base, work, vehicle, neoforge, project):
-    kind = name.partition("@")[0]
+    kind = name.partition("@")[0].removesuffix("-1")
+    compare.require(kind in KINDS, f"unknown run {name}")
     for mods in (base / "kept" / "mods", base / "client" / "mods"):
         store = base / "aside" / mods.parent.name
         store.mkdir(parents=True, exist_ok=True)
         for jar in [*mods.glob("PassableFoliage-*.jar"), *mods.glob("Kiwi-*.jar")]:
             shutil.move(jar, store)
-        if mods.parent.name == "kept" and not compare.STATE.get("scanned"):
-            compare.STATE["scanned"] = True
+        if mods.parent.name not in compare.STATE.setdefault("scanned", set()):
+            compare.STATE["scanned"].add(mods.parent.name)
+            print("NEEDS in", mods.parent.name, flush=True)
             who_needs(mods, ("kiwi", "fabric_api_base"))
         (mods / OURS.name).unlink(missing_ok=True)
         if kind == "passable":
