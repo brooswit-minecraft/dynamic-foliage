@@ -25,6 +25,14 @@ final class Ground {
         }
     }
 
+    static void release(final ServerLevel level, final int x0, final int z0, final int x1, final int z1) {
+        for (int x = x0 >> 4; x <= x1 >> 4; x++) {
+            for (int z = z0 >> 4; z <= z1 >> 4; z++) {
+                level.setChunkForced(x, z, false);
+            }
+        }
+    }
+
     static boolean loaded(final ServerLevel level, final int x0, final int z0, final int x1, final int z1) {
         for (int x = x0 >> 4; x <= x1 >> 4; x++) {
             for (int z = z0 >> 4; z <= z1 >> 4; z++) {

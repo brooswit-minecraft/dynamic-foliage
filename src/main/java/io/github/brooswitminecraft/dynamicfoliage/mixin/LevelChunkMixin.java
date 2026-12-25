@@ -16,7 +16,7 @@ public abstract class LevelChunkMixin {
     private void dynamicfoliage$blockChanged(final BlockPos pos, final BlockState state, final boolean moving,
                                              final CallbackInfoReturnable<BlockState> cir) {
         if (cir.getReturnValue() != null) {
-            FoliageDrag.blockChanged((LevelChunk) (Object) this);
+            FoliageDrag.blockChanged((LevelChunk) (Object) this, pos.getY());
         }
     }
 }

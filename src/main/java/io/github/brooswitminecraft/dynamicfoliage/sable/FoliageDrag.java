@@ -41,7 +41,13 @@ public final class FoliageDrag {
         });
         bus.addListener(ChunkEvent.Load.class, event -> {
             if (event.getChunk() instanceof final LevelChunk chunk) {
-                blockChanged(chunk);
+                chunkLoaded(chunk);
+            }
+        });
+        bus.addListener(ChunkEvent.Unload.class, event -> {
+            if (event.getChunk() instanceof final LevelChunk chunk && chunk.getLevel() instanceof final ServerLevel level
+                    && level.getServer().isSameThread() && LEVELS.get(level) instanceof final LevelDrag drag) {
+                drag.removeChunk(chunk);
             }
         });
         bus.addListener(LevelEvent.Unload.class, event -> LEVELS.remove(event.getLevel()));
@@ -57,12 +63,28 @@ public final class FoliageDrag {
         NEW_BOXES.add(new NewBox(new WeakReference<>(box), new WeakReference<>(system)));
     }
 
-    /** A chunk appeared or one of its blocks changed. Only chunks that hold a moving structure matter. */
-    public static void blockChanged(final LevelChunk chunk) {
-        if (chunk.getLevel() instanceof final ServerLevel level && level.getServer().isSameThread()
-                && SableCompanion.INSTANCE.isInPlotGrid(level, Vec3.atCenterOf(chunk.getPos().getMiddleBlockPosition(0)))) {
-            LEVELS.computeIfAbsent(level, LevelDrag::new).addChunk(chunk);
+    private static void chunkLoaded(final LevelChunk chunk) {
+        if (holdsStructure(chunk)) {
+            LEVELS.computeIfAbsent((ServerLevel) chunk.getLevel(), LevelDrag::new).addChunk(chunk);
         }
+    }
+
+    /** A block of a chunk changed. Only chunks that hold a moving structure matter. */
+    public static void blockChanged(final LevelChunk chunk, final int y) {
+        if (holdsStructure(chunk)) {
+            LEVELS.computeIfAbsent((ServerLevel) chunk.getLevel(), LevelDrag::new).blockChanged(chunk, chunk.getSectionIndex(y));
+        }
+    }
+
+    private static boolean holdsStructure(final LevelChunk chunk) {
+        return chunk.getLevel() instanceof final ServerLevel level && level.getServer().isSameThread()
+                && SableCompanion.INSTANCE.isInPlotGrid(level, Vec3.atCenterOf(chunk.getPos().getMiddleBlockPosition(0)));
+    }
+
+    /** What is known about one dimension and the work of its last tick, as plain numbers. For the in-game checks. */
+    public static Map<String, Integer> describe(final ServerLevel level) {
+        final LevelDrag drag = LEVELS.get(level);
+        return drag == null ? Map.of() : drag.describe();
     }
 
     private static void tick(final ServerLevel level) {

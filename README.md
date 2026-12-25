@@ -42,6 +42,7 @@ to its speed. The pushes of one body are added up and handed to Sable as one imp
 - The more of the body is in the leaves, the stronger the drag.
 - A body that stands still, or that isn't touching foliage, gets nothing.
 - The sum has a limit, and can never turn a movement round.
+- The work of a tick has limits, however many or big the bodies are. What doesn't fit has its turn in the next tick.
 - No block is changed, no chunk is loaded, and clients calculate nothing: they see the server's result.
 
 ## Settings
@@ -61,7 +62,8 @@ In the world's `serverconfig/dynamicfoliage-server.toml`. All but `enabled` work
 | `drag.maxAngularAcceleration` | `1.5` | The most it may turn a body, in radians per second, each second |
 | `drag.minContactSpeed` | `0.05` | Slower points, in blocks per second, get no drag. |
 | `drag.maxPointsPerBody` | `256` | |
-| `drag.maxPointsPerTick` | `16384` | For one dimension. Bodies left out come first in the next tick. |
+| `drag.maxPointsPerTick` | `16384` | The work for all bodies of one dimension: points tested plus chunk sections looked at. Bodies left out come first in the next tick. |
+| `drag.maxStructureBlocksPerTick` | `32768` | Blocks of structures read in one dimension after they appear or change. The rest follows in the next ticks, structures taking turns. |
 
 The drag's strength is a first guess to be felt out in play: light enough that a car keeps driving, strong enough to notice.
 
@@ -69,7 +71,7 @@ The drag's strength is a first guess to be felt out in play: light enough that a
 
 If [Sickos Observability](https://github.com/brooswit-minecraft/sickos-observability) is installed **and** switched on,
 the mod hands it five totals once a second: points in foliage, bodies slowed, the time to find them, the time to
-push them, and how often the point limit was reached. No positions, no names, nothing for a single body. If it is absent or off,
+push them, and how much was left for the next tick because a limit was reached. No positions, no names, nothing for a single body. If it is absent or off,
 nothing is measured, and this mod itself never opens a connection.
 
 ## Known limits
@@ -89,7 +91,8 @@ tools/ci/run-server.sh checks checks-on.log
 ```
 
 GitHub runs them with the mod on, switched off and absent, and compares the three. It also joins two real players to
-one server, starts a server without Sable, and measures what 64 moving bodies cost. No workflow in this repository
+one server, starts a server without Sable, and measures what many moving bodies cost, with and without a
+wide, thin structure among them. No workflow in this repository
 publishes anything.
 
 ## Licence

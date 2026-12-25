@@ -107,6 +107,23 @@ check("logs stop it", s_on["dropLogs"].column(1)[-1] > -7.0, f"{s_on['dropLogs']
 check("leaves don't move a structure at rest", difference(s_on["restAir"], s_on["restLeaves"]) < 0.02,
       f"{difference(s_on['restAir'], s_on['restLeaves']):.6f}")
 
+print("== A structure whose land is unloaded and loaded again, mod on ==")
+start = on["reload.start"]
+known = lambda state: {key: state["mod"][key] for key in ("structures", "chunks", "blocks", "unread", "waitingChunks")}
+check("every block of it is known", known(start) == {"structures": 1, "chunks": start["plots"], "blocks": 1600, "unread": 0, "waitingChunks": 0},
+      f"{start['plots']} chunks there, {known(start)}")
+for name, state in on.items():
+    if re.fullmatch(r"reload\.\d+\.(away|back)", name):
+        print(f"     {name} ({state['kind']}): {state['loads']} chunks loaded, {state['unloads']} unloaded, {state['plots']} there, "
+              f"same chunk object again {state['sameChunkAgain']}, old body removed {state['oldBodyRemoved']}, {known(state)}")
+        if name.endswith("back"):
+            check(f"{name}: the same as at the start", known(state) == known(start), known(state))
+        else:
+            check(f"{name}: nothing is kept that isn't there", state["mod"]["chunks"] == state["plots"]
+                  and (state["plots"] or not state["mod"]["blocks"] and not state["mod"]["structures"]), known(state))
+check("its land really was unloaded", all(on[f"reload.{i}.away"]["unloads"] > 0 for i in (0, 2, 4)))
+check("leaves slow it after all that", on["reload.push"]["slowed"] == 1, on["reload.push"])
+
 print("== Switched off, against a run without the mod ==")
 for name in sorted(l_absent):
     gap = difference(l_off[name], l_absent[name])

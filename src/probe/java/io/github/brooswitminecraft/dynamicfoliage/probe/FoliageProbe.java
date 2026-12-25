@@ -43,7 +43,7 @@ public final class FoliageProbe {
         }
         final String name = System.getProperty("dynamicfoliage.probe", "");
         switch (name) {
-            case "checks" -> this.groups.addAll(List.of(new CheckGroup(), new StructureGroup()));
+            case "checks" -> this.groups.addAll(List.of(new CheckGroup(), new ReloadGroup(), new StructureGroup()));
             case "load" -> this.groups.add(new LoadGroup());
             case "players" -> this.groups.add(new PlayersGroup());
             default -> throw new IllegalArgumentException("Unknown group of checks: " + name);

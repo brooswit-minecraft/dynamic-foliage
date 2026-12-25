@@ -9,9 +9,9 @@ import net.neoforged.neoforge.common.ModConfigSpec;
  */
 public record FoliageSettings(boolean enabled, boolean playersOnly, double horizontalSpeed, double fallingSpeed,
                               double fallDistance, boolean dragEnabled, DragLimits limits, int pointsPerBody,
-                              int pointsPerTick) {
+                              int pointsPerTick, int structureBlocksPerTick) {
     public static final FoliageSettings OFF = new FoliageSettings(false, false, 1.0, 1.0, 1.0, false,
-            new DragLimits(0.0, 0.0, 0.0, 0.0), 0, 0);
+            new DragLimits(0.0, 0.0, 0.0, 0.0), 0, 0, 0);
     public static final ModConfigSpec SPEC;
 
     private static final ModConfigSpec.BooleanValue ENABLED;
@@ -26,6 +26,7 @@ public record FoliageSettings(boolean enabled, boolean playersOnly, double horiz
     private static final ModConfigSpec.DoubleValue MIN_SPEED;
     private static final ModConfigSpec.IntValue POINTS_PER_BODY;
     private static final ModConfigSpec.IntValue POINTS_PER_TICK;
+    private static final ModConfigSpec.IntValue STRUCTURE_BLOCKS;
 
     private static volatile FoliageSettings current = OFF;
 
@@ -72,8 +73,13 @@ public record FoliageSettings(boolean enabled, boolean playersOnly, double horiz
                 .comment("Points tested in one body each tick. Big bodies are tested more coarsely.")
                 .defineInRange("maxPointsPerBody", 256, 8, 4096);
         POINTS_PER_TICK = builder
-                .comment("Points tested in one dimension each tick, over all bodies. Bodies past the limit wait for the next tick.")
+                .comment("Work for one dimension each tick, over all bodies: points tested plus chunk sections looked at.",
+                        "Bodies past the limit wait for the next tick and come first in it.")
                 .defineInRange("maxPointsPerTick", 16384, 64, 1048576);
+        STRUCTURE_BLOCKS = builder
+                .comment("Blocks of moving structures read in one dimension each tick, after a structure appeared or changed.",
+                        "What is left over is read in the next ticks, structures taking turns.")
+                .defineInRange("maxStructureBlocksPerTick", 32768, 4096, 16777216);
         builder.pop();
         SPEC = builder.build();
     }
@@ -86,6 +92,6 @@ public record FoliageSettings(boolean enabled, boolean playersOnly, double horiz
         current = unloading ? OFF : new FoliageSettings(ENABLED.get(), PLAYERS_ONLY.get(), HORIZONTAL_SPEED.get(),
                 FALLING_SPEED.get(), FALL_DISTANCE.get(), ENABLED.get() && DRAG_ENABLED.get(),
                 new DragLimits(DRAG_RATE.get(), MAX_DECELERATION.get(), MAX_ANGULAR.get(), MIN_SPEED.get()),
-                POINTS_PER_BODY.get(), POINTS_PER_TICK.get());
+                POINTS_PER_BODY.get(), POINTS_PER_TICK.get(), STRUCTURE_BLOCKS.get());
     }
 }

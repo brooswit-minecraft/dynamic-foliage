@@ -6,14 +6,18 @@ public final class DragTotals {
     public int bodies;
     /** Points that were inside foliage. */
     public int contacts;
-    /** Bodies left for the next tick because the limit on points was reached. */
+    /** Bodies and structures left for the next tick because a limit on the work was reached. */
     public int skipped;
+    /** The work itself: points tested, chunk sections looked at, and blocks of structures read. */
+    public int points;
+    public int sections;
+    public int blocksRead;
     /** Time to find the overlap and to hand over the forces. Only measured when asked for. */
     public long scanNanos;
     public long forceNanos;
 
     void reset() {
-        this.bodies = this.contacts = this.skipped = 0;
+        this.bodies = this.contacts = this.skipped = this.points = this.sections = this.blocksRead = 0;
         this.scanNanos = this.forceNanos = 0L;
     }
 }
