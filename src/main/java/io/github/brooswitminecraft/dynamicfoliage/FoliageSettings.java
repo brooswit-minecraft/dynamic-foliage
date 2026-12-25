@@ -35,7 +35,7 @@ public record FoliageSettings(boolean enabled, boolean playersOnly, double horiz
                 .comment("Off: foliage is solid again and nothing else of this mod runs.",
                         "Which blocks count as foliage is set by the block tags dynamicfoliage:passable and dynamicfoliage:drag.",
                         "Sable remembers the shape of the land it has loaded, so restart after changing this or the passable tag.")
-                .gameRestart()
+                .worldRestart()
                 .define("enabled", true);
 
         builder.comment("People and animals in foliage. Items, arrows and falling blocks pass freely.").push("creatures");

@@ -28,7 +28,7 @@ P
 rm -f server.stdin
 mkfifo server.stdin
 exec 3<> server.stdin
-gradle --no-daemon --stacktrace runServer -PprobeGroup="$group" "$@" <&3 > "$log" 2>&1 &
+gradle --no-daemon runServer -PprobeGroup="$group" "$@" <&3 > "$log" 2>&1 &
 pid=$!
 result='the server ended too early'
 for ((s = 0; s < limit; s += 2)); do
@@ -52,7 +52,12 @@ if [ "$result" = complete ] && [ "$code" -ne 0 ]; then result="Gradle ended with
 if [ "$result" = complete ] && ! grep -qF 'All dimensions are saved' "$log"; then result='the server never closed cleanly'; fi
 echo "=== $group: $result ==="
 if [ "$result" != complete ]; then
-  tail -n 200 "$log" | cut -c1-400
+  echo '--- the first errors'
+  grep -nE -A 25 '(ERROR|FATAL)\]|Exception|error:' "$log" | head -n 160 | cut -c1-400
+  echo '--- the end'
+  tail -n 60 "$log" | cut -c1-400
+  echo '--- measured so far'
+  grep -E '\[PROBE(-NOTE)?\]' "$log" | cut -c1-400 | tail -n 60
   echo "::error::$group: $result"
   exit 1
 fi
