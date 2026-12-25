@@ -1,12 +1,13 @@
 package io.github.brooswitminecraft.dynamicfoliage.probe;
 
-import com.mojang.brigadier.tree.CommandNode;
 import com.mojang.logging.LogUtils;
-import net.minecraft.commands.CommandSourceStack;
+import java.util.ArrayDeque;
+import java.util.List;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
 import org.slf4j.Logger;
@@ -32,16 +33,21 @@ public final class FoliageProbe {
         }
     }
 
-    private Group group;
+    private final ArrayDeque<Group> groups = new ArrayDeque<>();
     private boolean done;
 
     public FoliageProbe() {
+        if (FMLEnvironment.dist.isClient()) {
+            PlayersClient.start();
+            return;
+        }
         final String name = System.getProperty("dynamicfoliage.probe", "");
-        this.group = switch (name) {
-            case "checks" -> new CheckGroup();
-            case "load" -> new LoadGroup();
+        switch (name) {
+            case "checks" -> this.groups.addAll(List.of(new CheckGroup(), new StructureGroup()));
+            case "load" -> this.groups.add(new LoadGroup());
+            case "players" -> this.groups.add(new PlayersGroup());
             default -> throw new IllegalArgumentException("Unknown group of checks: " + name);
-        };
+        }
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, LevelTickEvent.Pre.class, event -> this.run(event.getLevel(), 0));
         // Everything Dynamic Foliage does to moving bodies lies between these two.
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, LevelTickEvent.Post.class, event -> this.run(event.getLevel(), 1));
@@ -49,19 +55,22 @@ public final class FoliageProbe {
     }
 
     private void run(final Level at, final int step) {
-        if (this.done || !(at instanceof final ServerLevel level) || level.dimension() != Level.OVERWORLD) {
+        if (this.done || this.groups.isEmpty() || !(at instanceof final ServerLevel level) || level.dimension() != Level.OVERWORLD) {
             return;
         }
         try {
             switch (step) {
                 case 0 -> {
-                    if (this.group.before(level)) {
-                        this.done = true;
-                        LOGGER.info("[PROBE] COMPLETE");
+                    if (this.groups.getFirst().before(level)) {
+                        this.groups.removeFirst();
+                        this.done = this.groups.isEmpty();
+                        if (this.done) {
+                            LOGGER.info("[PROBE] COMPLETE");
+                        }
                     }
                 }
-                case 1 -> this.group.first(level);
-                default -> this.group.last(level);
+                case 1 -> this.groups.getFirst().first(level);
+                default -> this.groups.getFirst().last(level);
             }
         } catch (final Throwable failure) {
             this.done = true;
@@ -71,15 +80,5 @@ public final class FoliageProbe {
 
     static void result(final String name, final String json) {
         LOGGER.info("[PROBE] {} {}", name, json);
-    }
-
-    static void describeCommand(final ServerLevel level, final String name) {
-        final CommandSourceStack source = level.getServer().createCommandSourceStack();
-        final CommandNode<CommandSourceStack> node = level.getServer().getCommands().getDispatcher().getRoot().getChild(name);
-        if (node != null) {
-            for (final String usage : level.getServer().getCommands().getDispatcher().getAllUsage(node, source, false)) {
-                LOGGER.info("[PROBE-NOTE] /{} {}", name, usage);
-            }
-        }
     }
 }

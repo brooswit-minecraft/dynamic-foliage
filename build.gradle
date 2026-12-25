@@ -46,6 +46,8 @@ neoForge {
     }
 
     runs {
+        // Dynamic Foliage would load from the class path even when it isn't asked for.
+        if (omitFoliage) configureEach { sourceSet = sourceSets.probe }
         client {
             client()
             loadedMods = [mods.dynamicfoliage]
@@ -61,6 +63,16 @@ neoForge {
             }
             loadedMods = loaded
         }
+        // Two clients for the check with two players. They join the test server by themselves.
+        ['Walker', 'Watcher'].each { player ->
+            create("client$player") {
+                client()
+                gameDirectory = file("run-$player")
+                programArguments.addAll '--username', player, '--quickPlayMultiplayer', '127.0.0.1:25565', '--width', '640', '--height', '360'
+                jvmArgument '-Xmx2G'
+                loadedMods = omitFoliage ? [mods.dynamicfoliageprobe] : [mods.dynamicfoliage, mods.dynamicfoliageprobe]
+            }
+        }
     }
 }
 
@@ -70,10 +82,11 @@ dependencies {
     [sable, companion].each { mod ->
         if (omitSable) {
             compileOnly(mod) { transitive = false }
+            probeCompileOnly(mod) { transitive = false }
         } else {
             implementation(mod) { transitive = false }
+            probeImplementation(mod) { transitive = false }
         }
-        probeCompileOnly(mod) { transitive = false }
     }
 
     testImplementation 'org.joml:joml:1.10.5'

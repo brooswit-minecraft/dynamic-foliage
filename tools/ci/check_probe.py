@@ -56,8 +56,8 @@ def difference(one, other):
     return max(abs(a - b) for left, right in zip(one.rows, other.rows) for a, b in zip(left, right))
 
 
-def lanes(run):
-    return {name[5:]: Lane(rows) for name, rows in run.items() if name.startswith("lane.")}
+def lanes(run, kind="lane."):
+    return {name[len(kind):]: Lane(rows) for name, rows in run.items() if name.startswith(kind)}
 
 
 on, off, absent = (read(path) for path in sys.argv[1:4])
@@ -91,12 +91,31 @@ rest = max(abs(a - b) for a, b in zip(l_on["restAir"].rows[-1][:3], l_on["restLe
 check("leaves don't move a body at rest", rest < 0.002, f"{rest:.6f} blocks")
 check("a body falls through a roof of leaves", l_on["dropLeaves"].column(1)[-1] < -5.0, f"{l_on['dropLeaves'].column(1)[-1]:.2f} blocks")
 
+print("== Structures made of blocks, mod on ==")
+s_on, s_off, s_absent = (lanes(run, "structure.") for run in (on, off, absent))
+s_air, s_leaves, s_half = s_on["dropAir"], s_on["dropLeaves"], s_on["dropHalf"]
+fall_air, fall_leaves = -s_air.column(4)[-1], -s_leaves.column(4)[-1]
+check("a structure falls through leaves, a little slower", 0.01 < 1 - fall_leaves / fall_air < 0.3,
+      f"{fall_air:.3f} blocks/s in air, {fall_leaves:.3f} in leaves")
+check("no jolt", largest_step(s_leaves.column(4)) <= largest_step(s_air.column(4)) + 1.5 / 20 + 0.02,
+      f"largest change in a tick {largest_step(s_leaves.column(4)):.4f}, in air {largest_step(s_air.column(4)):.4f}")
+check("leaves under one half tip it towards the other", s_half.column(9)[-1] > 0.002,
+      f"leaning {math.degrees(math.asin(s_half.column(9)[-1])):.2f} degrees")
+check("leaves under all of it don't", abs(s_leaves.column(9)[-1]) < 0.2 * abs(s_half.column(9)[-1]),
+      f"{math.degrees(math.asin(s_leaves.column(9)[-1])):.3f} degrees")
+check("logs stop it", s_on["dropLogs"].column(1)[-1] > -7.0, f"{s_on['dropLogs'].column(1)[-1]:.2f} blocks")
+check("leaves don't move a structure at rest", difference(s_on["restAir"], s_on["restLeaves"]) < 0.02,
+      f"{difference(s_on['restAir'], s_on['restLeaves']):.6f}")
+
 print("== Switched off, against a run without the mod ==")
 for name in sorted(l_absent):
     gap = difference(l_off[name], l_absent[name])
     # Bodies that hit something bounce a little differently from run to run.
     limit = 0.001 if name in ("air", "airFast", "airTurned", "airSpin", "beside") else 0.25
     check(f"{name} is the same", gap < limit, f"largest difference {gap:.6f}")
+for name in sorted(s_absent):
+    gap = difference(s_off[name], s_absent[name])
+    check(f"structure {name} is the same", gap < (0.001 if name == "dropAir" else 0.25), f"largest difference {gap:.6f}")
 check("block rules are the same", off["rules"] == absent["rules"], off["rules"])
 check("sight and blasts are the same", off["sight"] == absent["sight"], off["sight"])
 

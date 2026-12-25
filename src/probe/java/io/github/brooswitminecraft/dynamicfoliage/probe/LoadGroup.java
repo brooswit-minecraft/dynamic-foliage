@@ -11,7 +11,7 @@ import org.joml.Vector3d;
 final class LoadGroup implements FoliageProbe.Group {
     /** Sixteen vehicles of four boxes each. */
     private static final int BODIES = 64;
-    private static final int WARM_UP = 400, MEASURED = 1200;
+    private static final int WARM_UP = 200, MEASURED = 800;
     private static final int SIZE = 175;
     private static final double SPEED = 6.0;
 

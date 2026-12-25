@@ -16,6 +16,7 @@ import net.minecraft.world.entity.projectile.Arrow;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Explosion;
+import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.MultifaceBlock;
 import net.minecraft.world.level.pathfinder.PathComputationType;
@@ -48,8 +49,8 @@ final class CheckGroup implements FoliageProbe.Group {
         this.ticks++;
         switch (this.phase) {
             case 0 -> {
+                level.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false, level.getServer());
                 Ground.keepLoaded(level, X0, Z0, X1, Z1);
-                FoliageProbe.describeCommand(level, "sable");
                 this.next();
             }
             case 1 -> {
@@ -215,12 +216,12 @@ final class CheckGroup implements FoliageProbe.Group {
             final double x = 1.5, z = 20 * 16 + i * 8 + 1.5;
             final String roof = roofs[i % 3];
             switch (i / 3) {
-                case 0 -> this.spawn(level, "pig" + roof, EntityType.PIG.create(level), x, 118.0, z);
+                case 0 -> this.spawn(level, "pig" + roof, EntityType.PIG.create(level), x, 109.0, z);
                 case 1 -> this.spawn(level, "item" + roof, new ItemEntity(level, x, 110.0, z, new ItemStack(Items.STONE)), x, 110.0, z)
                         .setDeltaMovement(Vec3.ZERO);
                 case 2 -> this.creatures.put("sand" + roof, FallingBlockEntity.fall(level, new BlockPos(1, 110, 20 * 16 + i * 8 + 1),
                         Blocks.SAND.defaultBlockState()));
-                default -> this.spawn(level, "zombie" + roof, EntityType.ZOMBIE.create(level), x, 110.0, z).setSilent(true);
+                default -> this.spawn(level, "zombie" + roof, EntityType.HUSK.create(level), x, 110.0, z).setSilent(true);
             }
         }
 

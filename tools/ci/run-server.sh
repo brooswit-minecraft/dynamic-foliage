@@ -15,7 +15,7 @@ cat > run/server.properties <<'P'
 level-type=minecraft\:flat
 generate-structures=false
 spawn-monsters=false
-spawn-animals=false
+spawn-animals=true
 spawn-npcs=false
 difficulty=normal
 online-mode=false
@@ -61,4 +61,4 @@ if [ "$result" != complete ]; then
   echo "::error::$group: $result"
   exit 1
 fi
-grep -E '\[PROBE(-NOTE)?\]' "$log" | grep -v 'lane\.' | cut -c1-600
+grep -E '\[PROBE(-NOTE)?\]' "$log" | grep -vE ' (lane|structure)\.' | cut -c1-600
