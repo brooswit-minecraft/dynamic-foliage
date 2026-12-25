@@ -87,7 +87,8 @@ from `src/probe`, which is never part of the jar:
 tools/ci/run-server.sh checks checks-on.log
 ```
 
-GitHub runs them with the mod on, switched off and absent, and compares the three. No workflow in this repository
+GitHub runs them with the mod on, switched off and absent, and compares the three. It also joins two real players to
+one server, starts a server without Sable, and measures what 64 moving bodies cost. No workflow in this repository
 publishes anything.
 
 ## Licence
