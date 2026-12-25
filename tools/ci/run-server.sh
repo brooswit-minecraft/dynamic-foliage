@@ -28,7 +28,7 @@ P
 rm -f server.stdin
 mkfifo server.stdin
 exec 3<> server.stdin
-gradle --no-daemon --stacktrace runServer -Pprobe="$group" "$@" <&3 > "$log" 2>&1 &
+gradle --no-daemon --stacktrace runServer -PprobeGroup="$group" "$@" <&3 > "$log" 2>&1 &
 pid=$!
 result='the server ended too early'
 for ((s = 0; s < limit; s += 2)); do

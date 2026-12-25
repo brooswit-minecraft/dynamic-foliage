@@ -61,3 +61,52 @@ jobs:
         with:
           name: checks-${{ matrix.mode }}
           path: checks-${{ matrix.mode }}.log
+
+  judge:
+    name: In-game results
+    needs: checks
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { pattern: 'checks-*', merge-multiple: true }
+      - run: python3 tools/ci/check_probe.py checks-on.log checks-off.log checks-absent.log
+
+  without-sable:
+    name: Refuses to load without Sable
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: '21' }
+      - uses: gradle/actions/setup-gradle@v6
+        with: { gradle-version: '8.8' }
+      - run: tools/ci/refuses-without-sable.sh without-sable.log
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: without-sable
+          path: without-sable.log
+
+  cost:
+    name: Server cost, observability absent, off and on
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: '21' }
+      - uses: gradle/actions/setup-gradle@v6
+        with: { gradle-version: '8.8' }
+      - name: Our own observability mod, from its release
+        run: |
+          file=sickos-observability-server-0.1.0.jar
+          curl -fsSLO "https://github.com/brooswit-minecraft/sickos-observability/releases/download/v0.1.0/$file"
+          echo "e7e8042cc958edaafcb0e06e389920d32b17675575487b8d716aa119d179bf9b  $file" | sha256sum -c
+      - run: tools/ci/cost.sh sickos-observability-server-0.1.0.jar
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: cost
+          path: cost-*

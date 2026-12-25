@@ -10,6 +10,8 @@ final class BoxBody extends FoliageBody {
     private final int[] cells = new int[3];
     private double hx, hy, hz;
     private int budget;
+    private boolean seenActive;
+    private int waited;
 
     BoxBody(final BoxPhysicsObject box) {
         super(box);
@@ -18,7 +20,12 @@ final class BoxBody extends FoliageBody {
 
     @Override
     boolean exists() {
-        return this.box.isActive();
+        if (this.box.isActive()) {
+            this.seenActive = true;
+            return true;
+        }
+        // A new box may still be on its way in.
+        return !this.seenActive && ++this.waited < 100;
     }
 
     @Override
