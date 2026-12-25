@@ -1,0 +1,96 @@
+plugins {
+    id 'java-library'
+    id 'net.neoforged.moddev' version '2.0.148'
+}
+
+group = 'io.github.brooswitminecraft'
+version = mod_version
+base { archivesName = 'dynamicfoliage' }
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+
+repositories {
+    mavenCentral()
+    exclusiveContent {
+        forRepository {
+            maven {
+                name = 'RyanHCode Maven'
+                url = 'https://maven.ryanhcode.dev/releases'
+            }
+        }
+        filter {
+            includeGroup 'dev.ryanhcode.sable'
+            includeGroup 'dev.ryanhcode.sable-companion'
+        }
+    }
+}
+
+// The in-game checks: a second mod that only the test servers load. It never goes into the jar, and
+// it uses nothing of Dynamic Foliage itself, so the same checks also run without the mod.
+sourceSets { probe }
+
+// For CI only:
+//   -PomitSable        leaves Sable off the server, to see the loader refuse
+//   -Pprobe=<group>    loads the in-game checks and runs that group of them
+//   -PomitFoliage      leaves Dynamic Foliage itself off, for the comparison run
+def omitSable = project.hasProperty('omitSable')
+def probe = findProperty('probe')
+def omitFoliage = project.hasProperty('omitFoliage')
+
+neoForge {
+    version = neo_version
+    addModdingDependenciesTo sourceSets.probe
+
+    mods {
+        dynamicfoliage { sourceSet sourceSets.main }
+        dynamicfoliageprobe { sourceSet sourceSets.probe }
+    }
+
+    runs {
+        client {
+            client()
+            loadedMods = [mods.dynamicfoliage]
+        }
+        server {
+            server()
+            programArgument('nogui')
+            def loaded = []
+            if (!omitFoliage) loaded << mods.dynamicfoliage
+            if (probe != null) {
+                loaded << mods.dynamicfoliageprobe
+                systemProperty 'dynamicfoliage.probe', probe.toString()
+            }
+            loadedMods = loaded
+        }
+    }
+}
+
+dependencies {
+    def sable = "dev.ryanhcode.sable:sable-neoforge-1.21.1:${sable_version}"
+    def companion = "dev.ryanhcode.sable-companion:sable-companion-common-1.21.1:${sable_companion_version}"
+    [sable, companion].each { mod ->
+        if (omitSable) {
+            compileOnly(mod) { transitive = false }
+        } else {
+            implementation(mod) { transitive = false }
+        }
+        probeCompileOnly(mod) { transitive = false }
+    }
+
+    testImplementation 'org.joml:joml:1.10.5'
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+processResources {
+    def values = [mod_version: mod_version, sable_version: sable_version, sable_companion_version: sable_companion_version]
+    inputs.properties values
+    filesMatching('META-INF/neoforge.mods.toml') { expand values }
+}
+
+// Gradle gives a program it starts an empty input unless told otherwise, and then a "stop" from CI
+// never reaches the server.
+tasks.withType(JavaExec).matching { it.name == 'runServer' }.configureEach { standardInput = System.in }
+
+test { useJUnitPlatform() }
+
+jar { from('LICENSE') }

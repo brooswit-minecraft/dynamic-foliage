@@ -1,0 +1,21 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "io.github.brooswitminecraft.dynamicfoliage.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "BlockBehaviourInvoker",
+    "BlockStateBaseMixin",
+    "BoxPhysicsObjectMixin",
+    "EntityMixin",
+    "ExplosionMixin",
+    "FlowingFluidMixin",
+    "LevelChunkMixin",
+    "LivingEntityMixin",
+    "MultifaceBlockMixin",
+    "SnowLayerBlockMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
