@@ -170,7 +170,7 @@ def main():
     common.swap(new, work / "aside")
     common.swap(client, work / "aside-client")
     for side, folder in (("server with ours", new), ("client with ours", client)):
-        require(not common.who_needs_kiwi(folder / "mods", side) or True, "")
+        common.who_needs_kiwi(folder / "mods", side)
 
     def after(server):
         time.sleep(5)
