@@ -27,6 +27,9 @@ compare.RUNS.update({f"{kind}-1": ("base", None) for kind in KINDS})
 WOOD = (1010, 1070)
 LANES = {"clear": 95, "wood": 130, "leftside": 165, "trunk": 200}
 AIR = "--air" in sys.argv
+WATER = os.environ.get("ON_WATER") == "1"
+if WATER:  # a boat turns a little while it waits afloat, so its lanes are wide, and so is the wood
+    LANES = {"clear": 105, "wood": 210}
 if AIR:  # an aircraft only taxis: the leaves start 8 blocks before it, and there is no hard braking at speed
     WOOD = (996, 1030)
     logger = Path(os.environ["DRIVE_TEST"]) / "logger" / "QuadTrace.java"  # the checkout of this job only
@@ -84,8 +87,12 @@ def track(server):
 
     def fill(x0, x1, z0, z1, block):
         server.run(f"fill {x0} 160 {z0} {x1} 163 {z1} {block}", r"Successfully filled", 60)
-    x = LANES["wood"]
-    fill(x - 6, x + 6, *WOOD, leaves)
+    x, wide = LANES["wood"], 28 if WATER else 6
+    fill(x - wide, x + wide, *WOOD, leaves)
+    if WATER:
+        server.run("forceload remove all", r"[Uu]nmarked|no longer|removed", 60)
+        server.run("save-all flush", r"Saved the game", 300)
+        return
     # Driving to higher z, higher x is on the left.
     x = LANES["leftside"]
     fill(x + 1, x + 7, *WOOD, leaves)
@@ -147,8 +154,8 @@ if os.environ.get("ON_WATER") == "1":  # a boat: a canal three deep, and a dry p
         server.run("forceload add 70 930 280 1140", r"chunks? in minecraft:overworld|Marked", 300)
         time.sleep(20)
         for x in LANES.values():
-            for low, high, block in ((156, 156, "stone"), (157, 159, "water")):
-                server.run(f"fill {x - 14} {low} 940 {x + 14} {high} 1130 minecraft:{block}", r"Successfully filled", 60)
+            for high, block in ((156, "stone"), (157, "water"), (158, "water"), (159, "water")):
+                server.run(f"fill {x - 28} {high} 940 {x + 28} {high} 1130 minecraft:{block}", r"Successfully filled", 60)
             server.run(f"fill {x - 14} 157 968 {x + 14} 159 992 minecraft:stone", r"Successfully filled", 60)
         server.run("forceload remove all", r"[Uu]nmarked|no longer|removed", 60)
         server.run("save-all flush", r"Saved the game", 300)

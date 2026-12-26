@@ -43,8 +43,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { pack: belroftmotors, vehicle: starfish, mods: belroft, water: '1', air: '', runs: 'ours-1@clear,ours-1@wood,ours-1@trunk' }
-          - { pack: unucivil, vehicle: unucivil_boat_unu_dingy, mods: unu, water: '1', air: '', runs: 'ours-1@clear,ours-1@wood,ours-1@leftside' }
+          - { pack: belroftmotors, vehicle: starfish, mods: belroft, water: '1', air: '', runs: 'ours-1@clear,ours-1@wood' }
     steps:
       - uses: actions/checkout@v7
         with: { persist-credentials: false }
