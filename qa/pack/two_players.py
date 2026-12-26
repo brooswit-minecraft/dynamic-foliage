@@ -25,7 +25,7 @@ BOOK = 'minecraft:enchanted_book[stored_enchantments={levels:{"%s":1}}]' % LEAF
 class Client:
     def __init__(self, name, game, project, neoforge, log):
         self.name, self.game, self.log = name, game, log
-        for made in ("order.txt", "seen.csv", "mods.json"):
+        for made in ("order.txt", "seen.csv", "mods.json", "anvil.txt"):
             (game / made).unlink(missing_ok=True)
         self.out = log.open("w", encoding="utf-8")
         self.process = subprocess.Popen(
@@ -133,6 +133,50 @@ def stand(server, clients, when):
     print(f"OK    {when}: the old boots hold a real player on the leaves, plain ones don't", flush=True)
 
 
+def anvil(server, clients):
+    """A real player at a real anvil puts the old world's book on boots, and stands on leaves in them."""
+    ask(server, "setblock 44 300 8 minecraft:anvil", "Changed the block")
+    ask(server, 'item replace entity Walker hotbar.0 with minecraft:netherite_boots[enchantments={levels:{"minecraft:protection":2}}]', "Replaced a slot")
+    tell(server, "xp set Walker 30 levels", "gamemode survival Walker")
+    ask(server, "tp Walker 42.5 300 8.5 -90 30", "Teleported")
+    time.sleep(4)
+    clients["Walker"].order("anvil 44 300 8")
+    told, end = clients["Walker"].game / "anvil.txt", time.monotonic() + 90
+    while not told.is_file():
+        require(time.monotonic() < end, "nothing came of the anvil")
+        time.sleep(1)
+    time.sleep(2)
+    print("ANVIL the player's screen:", told.read_text(encoding="utf-8"), flush=True)
+    has = ask(server, "data get entity Walker Inventory", r"entity data: (.*)").group(1)
+    made = [item for item in re.split(r"(?<=\}), (?=\{)", has) if "leaf_walker" in item and "protection" in item]
+    print("ANVIL the server has:", made, "levels left", ask(server, "xp query Walker levels", r"has (\d+) experience").group(1), flush=True)
+    require(len(made) == 1 and "enchanted_book" not in has, f"the anvil made {made} of {has}")
+    slot = int(re.search(r"Slot: (\d+)b", made[0]).group(1))
+    slot = f"hotbar.{slot}" if slot < 9 else f"inventory.{slot - 9}"
+    ask(server, f"item replace entity Walker armor.feet from entity Walker {slot}", "Replaced a slot")
+    ask(server, "tp Walker 40.5 304.5 17.5 0 0", "Teleported")
+    time.sleep(8)
+    height = place(server, "Walker")[1]
+    require(height == 303, f"those boots let the player down to {height}")
+    print("OK    the old world's book went on boots at an anvil, and they hold the player on the leaves", flush=True)
+
+
+def falls(server, when):
+    """Where a real player with the old boots ends after a fall on three layers of leaves, and what it costs."""
+    tell(server, "gamemode survival Walker", "gamerule naturalRegeneration false", "attribute Walker minecraft:generic.max_health base set 200")
+    for item, name in ((BOOTS, "old boots"), ("minecraft:netherite_boots", "plain boots")):
+        ask(server, f"item replace entity Walker armor.feet with {item}", "Replaced a slot")
+        for height in (1, 2, 3, 4, 5, 6, 8, 11, 16, 24):
+            tell(server, "effect give Walker minecraft:instant_health 1 10 true")
+            time.sleep(2)
+            ask(server, f"tp Walker 40.5 {303 + height} 17.5 0 0", "Teleported")
+            time.sleep(5)
+            at = place(server, "Walker")
+            health = ask(server, "data get entity Walker Health", r"entity data: ([\d.]+)").group(1)
+            print(f"FALL {when} {name}: {height} blocks above the leaves, ended at y {at[1]:.2f}, lost {200 - float(health):.2f}", flush=True)
+    tell(server, "attribute Walker minecraft:generic.max_health base set 20", "gamerule naturalRegeneration true")
+
+
 def main():
     parser = argparse.ArgumentParser()
     for name in ("work", "bootstrap", "installer"):
@@ -189,6 +233,7 @@ def main():
         def dress(server, clients):
             lanes(server)
             walk(server, clients, "Passable Foliage")
+            falls(server, "Passable Foliage")
             for slot, item in (("armor.feet", BOOTS), ("inventory.0", BOOK), ("inventory.1", "minecraft:diamond 5"), ("enderchest.0", BOOTS), ("enderchest.1", "minecraft:diamond 6")):
                 ask(server, f"item replace entity Walker {slot} with {item}", "Replaced a slot")
             gear(server)
@@ -207,6 +252,10 @@ def main():
             lanes(server)
         walk(server, clients, "ours")
         stand(server, clients, "ours")
+        if args.world == "existing":
+            anvil(server, clients)
+        falls(server, "ours")
+        ask(server, f"item replace entity Walker armor.feet with {BOOTS}", "Replaced a slot")
     session("ours", after)
     session("ours-again", lambda server, clients: (gear(server, True) if args.world == "existing" else None, walk(server, clients, "ours after a restart")))
     print(f"OK    two players in {'an existing' if args.world == 'existing' else 'a new'} world", flush=True)
