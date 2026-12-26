@@ -28,6 +28,10 @@ them, and they shield from explosions, all as before.
 
 Creatures are slowed a little inside leaves and fall more softly.
 
+Boots with the enchantment `passablefoliage:leaf_walker` hold their wearer on top of foliage; sneaking lets them down.
+It is here for worlds that had Passable Foliage: its items keep the enchantment, which the game would otherwise drop for
+good. This mod adds no way to find or make new ones.
+
 Two block tags say which blocks take part. Data packs can change both:
 
 - `dynamicfoliage:passable`, what can be passed through. At first `#minecraft:leaves`.

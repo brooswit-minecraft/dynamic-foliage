@@ -14,6 +14,5 @@ server and on every client.
   body turn it to that side; cars on their wheels are slowed and keep their heading.
 - Every strength and limit is a setting in the world's `serverconfig/dynamicfoliage-server.toml`.
 - Sickos Observability gets five totals a second when it is installed and switched on.
-
-Good to know before replacing Passable Foliage: this mod has no enchantment for standing on leaves. Items that carry
-that one would lose it.
+- Boots enchanted with Passable Foliage's Leaf Walker keep that enchantment when this mod takes its place, and their
+  wearer still stands on leaves; sneaking lets them down. This mod adds no way to find or make new ones.
