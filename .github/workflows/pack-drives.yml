@@ -43,8 +43,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { pack: belroftmotors, vehicle: starfish, mods: belroft, water: '1', air: '', runs: 'ours-1@wood', again: '1' }
-          - { pack: belroftmotors, vehicle: starfish, mods: belroft, water: '1', air: '', runs: 'ours-1@wood', again: '2' }
+          - { pack: unucivil, vehicle: unucivil_boat_unu_dingy, mods: unu, water: '1', air: '', runs: 'ours-1@clear', again: '1' }
     steps:
       - uses: actions/checkout@v7
         with: { persist-credentials: false }
@@ -96,6 +95,9 @@ jobs:
             --work build/drive --pack $pack --vehicle ${{ matrix.vehicle }} --item auto \
             --runs "${{ matrix.runs }}" --base $base --extra build/packs ${{ matrix.air }} \
             --bootstrap build/tools/bootstrap.jar --installer build/tools/installer.jar
+      - name: List the boats of the packs
+        if: always()
+        run: for jar in build/packs/*.jar; do [ -f "$jar" ] && echo "BOATS $(basename "$jar") $(unzip -Z1 "$jar" | grep -E 'vehicles/.*(boat|ship|dingy|dinghy|yacht|starfish|raft|canoe).*json' | tr '\n' ' ' | cut -c1-600)"; done; true
       - name: Say whether the vehicle is a Sable body
         if: always()
         run: grep -rhaE 'DIV debugGroundContact' build/drive --include='*.log' | grep -E 'classify|constructed|early|ineligible|ENABLED' | cut -c1-330 | sort | uniq -c | head -40
