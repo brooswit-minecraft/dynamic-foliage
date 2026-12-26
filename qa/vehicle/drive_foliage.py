@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""THROWAWAY, branch claude/vehicle-drive only: never merge.
+"""THROWAWAY, branch claude/pack-drives only: never merge.
 
 A real server, a real client and real key presses: one vehicle drives through a wood of leaves, over
 open ground, with leaves on one side only, and against a trunk. Uses the drive test kept in the
@@ -26,6 +26,20 @@ KINDS = ("solid", "passable", "ours")
 compare.RUNS.update({f"{kind}-1": ("base", None) for kind in KINDS})
 WOOD = (1010, 1070)
 LANES = {"clear": 95, "wood": 130, "leftside": 165, "trunk": 200}
+AIR = "--air" in sys.argv
+if AIR:  # an aircraft only taxis: the leaves start 8 blocks before it, and there is no hard braking at speed
+    WOOD = (996, 1030)
+    logger = Path(os.environ["DRIVE_TEST"]) / "logger" / "QuadTrace.java"  # the checkout of this job only
+    text = logger.read_text(encoding="utf-8")
+    for old, new in (("flying <= 220 && !String.valueOf(System.getenv(\"TRY_NAME\")).startsWith(\"bell\") ? .4", "flying <= 400 ? .5"),
+                     ("flying > 220 ? 1", "flying > 400 ? 1"), ("flying > 120 && flying <= 180 ? 20", "false ? 20"),
+                     ("if (flying == 120) phase(\"taxi\", tick);", "if (flying == 100) phase(\"taxi-100\", tick);"),
+                     ("if (flying == 180) phase(\"rudder-right\", tick);", "if (flying == 200) phase(\"taxi-200\", tick);"),
+                     ("if (flying == 220) phase(\"straight\", tick);", "if (flying == 400) phase(\"taxi-400\", tick);"),
+                     ("flying == 380", "flying == 560"), ("flying == 382", "flying == 562")):
+        compare.require(text.count(old) == 1, f"the logger changed: {old}")
+        text = text.replace(old, new)
+    logger.write_text(text, encoding="utf-8")
 compare.SCENES.update({name: (x, (), False) for name, x in LANES.items()})
 
 
@@ -51,7 +65,8 @@ def track(server):
     x = LANES["leftside"]
     fill(x + 1, x + 7, *WOOD, leaves)
     x = LANES["trunk"]
-    fill(x - 6, x + 6, 1035, 1036, "minecraft:oak_log")
+    at = 1010 if AIR else 1035
+    fill(x - 6, x + 6, at, at + 1, "minecraft:oak_log")
     server.run("forceload remove all", r"[Uu]nmarked|no longer|removed", 60)
     server.run("save-all flush", r"Saved the game", 300)
 
@@ -129,12 +144,13 @@ def drive(name, base, work, vehicle, neoforge, project):
     compare.require(("dynamicfoliage" in loaded) == (kind == "ours"), f"{name}: our mod loaded: {'dynamicfoliage' in loaded}")
     compare.require(("passablefoliage" in loaded) == (kind == "passable"), f"{name}: Passable Foliage loaded")
     data = list(csv.DictReader((folder / "quad-trace.csv").open(encoding="utf-8")))
+    nose = [row["noseUp"] for row in data if row["noseUp"] not in ("", "0")] or ["0"]
     used = ("tick", "x", "y", "z", "yaw", "rollDeg", "upY", "workMs")
     data = [{key: float(row[key]) for key in used} for row in data]
     speeds = [math.hypot(b["x"] - a["x"], b["z"] - a["z"]) * 20 for a, b in zip(data, data[4:])]
     speeds = [each / 4 for each in speeds]
     table = {}
-    for z in range(990, 1100, 5):
+    for z in range(986, 1100, 2 if AIR else 5):
         at = next((i for i, row in enumerate(data[4:]) if row["z"] >= z), None)
         if at is not None:
             table[z] = round(speeds[at], 2)
@@ -143,7 +159,8 @@ def drive(name, base, work, vehicle, neoforge, project):
         "run": name, "vehicle": vehicle, "speedByZ": table, "end": [round(data[-1][k], 2) for k in ("x", "y", "z", "yaw", "rollDeg")],
         "yawStart": round(data[0]["yaw"], 2), "highest": round(max(row["y"] for row in data) - data[0]["y"], 3),
         "worstJump": [min(jumps), max(jumps)], "minUp": min(row["upY"] for row in data),
-        "workMs": round(sorted(row["workMs"] for row in data)[len(data) // 2], 2)}), flush=True)
+        "noseUp": [min(float(r) for r in nose), max(float(r) for r in nose)],
+        "travel": round(math.hypot(data[-1]["x"] - data[0]["x"], data[-1]["z"] - data[0]["z"]), 2), "workMs": round(sorted(row["workMs"] for row in data)[len(data) // 2], 2)}), flush=True)
     return result
 
 

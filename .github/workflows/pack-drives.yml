@@ -1,0 +1,100 @@
+name: Pack drives (throwaway)
+# THROWAWAY, never merge. Read-only: no secrets, no release, no content pack upload.
+# Every game it starts runs and ends inside its job.
+on:
+  push:
+    branches: [claude/pack-drives]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - uses: actions/checkout@v7
+        with: { repository: brooswit-minecraft/dynamic-immersive-vehicles, ref: e7ca34991d683b6fe6e9f6065b11a0d3c071eeaf, path: div, persist-credentials: false }
+      - uses: actions/checkout@v7
+        with: { repository: brooswit-minecraft/dynamic-immersive-vehicles, ref: cd88b21175fb8164f37bbd0e2a6398dd719d705a, path: harness, persist-credentials: false }
+      - uses: actions/checkout@v7
+        with: { repository: brooswit-minecraft/sickos, ref: 227ae99c126b740064c814f7795d934d61fe51f9, path: trial, persist-credentials: false }
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: '21' }
+      - uses: gradle/actions/setup-gradle@v6
+        with: { gradle-version: '8.8' }
+      - name: Which vehicles the packs hold, names and sizes only
+        run: |
+          python3 harness/qa/drive-compare/fetch_pins.py trial/mods build/packs unu trin belroft official ocp mts immersive
+          for jar in build/packs/*.jar; do echo "PACK $jar"; python3 harness/qa/drive-compare/list_vehicles.py "$jar" 2>&1 | grep -E '^LIST' | cut -c1-230 || true; done
+      - run: |
+          gradle --no-daemon --quiet jar -Pmod_version=0.1.0
+          (cd div && gradle --no-daemon --quiet jar -x test)
+          mkdir -p out && cp build/libs/*.jar out/ && cp "$(ls div/build/libs/*.jar | grep -v sources | head -1)" out/vehicles-new.jar
+          sha256sum out/*.jar
+      - uses: actions/upload-artifact@v7
+        with: { name: jars, path: out/*.jar, retention-days: 2 }
+  drive:
+    name: ${{ matrix.vehicle }}
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { pack: mtsofficialpack, vehicle: mc172, mods: none, air: '--air', runs: 'ours-1@clear,ours-1@wood,ours-1@leftside,ours-1@trunk,passable-1@wood' }
+          - { pack: mtsofficialpack, vehicle: bell206, mods: none, air: '--air', runs: 'ours-1@clear,ours-1@wood' }
+          - { pack: unucivil, vehicle: unucivil_plane_unu_aurornis, mods: unu, air: '--air', runs: 'ours-1@clear,ours-1@wood,ours-1@leftside' }
+          - { pack: unucivil, vehicle: unucivil_vehicle_unu_diplomat_sedan, mods: unu, air: '', runs: 'ours-1@clear,ours-1@wood,ours-1@trunk' }
+          - { pack: belroftmotors, vehicle: silver, mods: belroft, air: '', runs: 'ours-1@clear,ours-1@wood,ours-1@trunk' }
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - uses: actions/checkout@v7
+        with: { repository: brooswit-minecraft/dynamic-immersive-vehicles, ref: cd88b21175fb8164f37bbd0e2a6398dd719d705a, path: div, persist-credentials: false }
+      - uses: actions/checkout@v7
+        with: { repository: brooswit-minecraft/sickos, ref: b3d121cb37941c4c3aebc7e91ba519953957dffb, path: sickos, persist-credentials: false }
+      - uses: actions/checkout@v7
+        with: { repository: brooswit-minecraft/sickos, ref: 227ae99c126b740064c814f7795d934d61fe51f9, path: trial, persist-credentials: false }
+      - uses: actions/setup-python@v6
+        with: { python-version: '3.12' }
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: '21' }
+      - uses: gradle/actions/setup-gradle@v6
+        with: { gradle-version: '8.8' }
+      - name: Fetch the released vehicle mod, the installer and the pinned content pack
+        run: |
+          mkdir -p build/div build/tools build/packs
+          curl -fsSL --retry 3 -o build/div/base.jar https://github.com/brooswit-minecraft/dynamic-immersive-vehicles/releases/download/v0.1.0-experimental.10/dynamic-immersive-vehicles-0.1.0-experimental.10.jar
+          curl -fsSL --retry 3 -o build/tools/bootstrap.jar https://github.com/packwiz/packwiz-installer-bootstrap/releases/download/v0.0.3/packwiz-installer-bootstrap.jar
+          curl -fsSL --retry 3 -o build/tools/installer.jar https://github.com/packwiz/packwiz-installer/releases/download/v0.5.14/packwiz-installer.jar
+          sha256sum -c <<'SUMS'
+          c0b14dd322d477734e3e90c23bf9c4c506e4bb0ee40dc6a26143b773012a3f89  build/div/base.jar
+          a8fbb24dc604278e97f4688e82d3d91a318b98efc08d5dbfcbcbcab6443d116c  build/tools/bootstrap.jar
+          c9f646908d340d84773948a9a7d98bc1dae250d35e1016dc6e2b8459760b5598  build/tools/installer.jar
+          SUMS
+          python3 div/qa/drive-compare/fetch_pins.py trial/mods build/packs ${{ matrix.mods }}
+      - uses: actions/download-artifact@v8
+        with: { name: jars, path: build/ours }
+      - name: Install a virtual screen and software graphics
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb xauth xdotool libgl1-mesa-dri libopenal1
+      - name: Drive
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+          ALSOFT_DRIVERS: 'null'
+          SICKOS_SCRIPTS: ${{ github.workspace }}/sickos/scripts
+          DRIVE_TEST: ${{ github.workspace }}/div/qa/drive-compare
+        run: |
+          export OUR_JAR="$(ls build/ours/dynamicfoliage-*.jar)"
+          # Aircraft hardly move on the released vehicle mod, so they use the build with the thrust fix.
+          base=build/div/base.jar; if [ -n "${{ matrix.air }}" ]; then base=build/ours/vehicles-new.jar; fi
+          xvfb-run -a -s "-screen 0 854x480x24" python3 qa/vehicle/drive_foliage.py \
+            --work build/drive --pack ${{ matrix.pack }} --vehicle ${{ matrix.vehicle }} --item auto \
+            --runs "${{ matrix.runs }}" --base $base --extra build/packs ${{ matrix.air }} \
+            --bootstrap build/tools/bootstrap.jar --installer build/tools/installer.jar
+      - name: Say what is still running
+        if: always()
+        run: pgrep -af 'java|Xvfb' || echo "no game process is left"
