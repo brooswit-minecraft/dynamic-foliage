@@ -178,34 +178,23 @@ def main():
     for side, folder in (("server with ours", new), ("client with ours", client)):
         common.who_needs_kiwi(folder / "mods", side)
 
+    def same(server, when):
+        seen = read(server)
+        show(when, seen)
+        print(f"SAME {when}: gear exactly as before:", json.dumps({holder: seen[holder] == kept[holder] for holder in kept}), flush=True)
+        require(seen == kept, f"{when}: the gear changed")
+
     def after(server):
         time.sleep(5)
-        show("after", read(server))
+        same(server, "after")
         boats(server, "with ours")
         ask(server, "save-all flush", "Saved the game", 180)
     run(new, logs, "after", after)
     common.check_mods(roster, logs, "after", True)
-    run(new, logs, "after-restart", lambda server: (time.sleep(5), show("after-restart", read(server))))
+    run(new, logs, "after-restart", lambda server: (time.sleep(5), same(server, "after-restart")))
     has = leaves(new / "world")
     print("LAND sections with leaves or modded blocks, before and after:", json.dumps({n: [had[n], has[n]] for n in sorted(had | has) if had[n] != has[n]}), flush=True)
     print("LAND leaves:", json.dumps({n: [had[n], has[n]] for n in sorted(had | has) if "leaves" in n}), flush=True)
-
-    kind = work / "kind"  # the same swap, but our jar also names the enchantment
-    shutil.copytree(old, kind)
-    common.swap(kind, work / "aside-kind")
-    with zipfile.ZipFile(kind / "mods" / common.OURS.name, "a") as jar:
-        jar.writestr("data/passablefoliage/enchantment/leaf_walker.json", json.dumps(KEPT))
-
-    def named(server):
-        time.sleep(5)
-        seen = read(server)
-        show("name-kept", seen)
-        same = {holder: seen[holder] == kept[holder] for holder in kept}
-        print("NAME kept: gear exactly as before:", json.dumps(same), flush=True)
-        ask(server, "save-all flush", "Saved the game", 180)
-    run(kind, logs, "name-kept", named)
-    run(kind, logs, "name-kept-restart", lambda server: (time.sleep(5), print("NAME after a restart:", json.dumps({
-        holder: said.count("leaf_walker") for holder, said in read(server).items()}), flush=True)))
 
     back = work / "back"  # Passable Foliage put back into the world that ran without it
     shutil.copytree(new, back)

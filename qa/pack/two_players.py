@@ -71,13 +71,14 @@ def place(server, name):
     return [float(v.strip().rstrip("d")) for v in ask(server, f"data get entity {name} Pos", r"entity data: \[(.*)\]").group(1).split(",")]
 
 
-def gear(server):
+def gear(server, kept=False):
     for field in ("Inventory", "EnderItems"):
         said = ask(server, f"data get entity Walker {field}", r"entity data: (.*)").group(1)
         for item in re.split(r"(?<=\}), (?=\{)", said):
             if "boots" in item or "enchanted_book" in item or "diamond" in item:
                 print(f"GEAR {field}: {item[:300]}", flush=True)
         print(f"GEAR {field}: leaf_walker {said.count('leaf_walker')}x, boots {said.count('_boots')}x, books {said.count('enchanted_book')}x", flush=True)
+        require(not kept or said.count("leaf_walker") == {"Inventory": 2, "EnderItems": 1}[field], f"{field} lost the enchantment")
 
 
 def lanes(server):
@@ -113,6 +114,23 @@ def walk(server, clients, when):
     for view in (end[2], *views.values()):
         require(25.5 < view < 25.8, f"{when}: the walker got to {view}, not through the leaves to the stone at 26")
     print(f"OK    {when}: both players saw the same walk through the leaves, up to the stone", flush=True)
+
+
+def stand(server, clients, when):
+    """A real player set down over the leaves: held up by the old boots, let through by plain ones."""
+    if ask(server, "data get entity Walker Inventory", r"entity data: (.*)").group(1).count("netherite_boots") == 0:
+        ask(server, f"item replace entity Walker armor.feet with {BOOTS}", "Replaced a slot")
+    heights, seen = {}, {}
+    for boots in ("old", "plain", "old again"):
+        if boots != "old":
+            item = "minecraft:netherite_boots" if boots == "plain" else BOOTS
+            ask(server, f"item replace entity Walker armor.feet with {item}", "Replaced a slot")
+        ask(server, "tp Walker 40.5 304.5 17.5 0 0", "Teleported")
+        time.sleep(8)
+        heights[boots] = place(server, "Walker")[1]
+    print(f"STAND {when}: leaves from 300 to 303, the walker ended at " + json.dumps(heights), flush=True)
+    require(heights["old"] == heights["old again"] == 303 and heights["plain"] == 300, f"{when}: {heights}")
+    print(f"OK    {when}: the old boots hold a real player on the leaves, plain ones don't", flush=True)
 
 
 def main():
@@ -184,12 +202,13 @@ def main():
 
     def after(server, clients):
         if args.world == "existing":
-            gear(server)
+            gear(server, True)
         else:
             lanes(server)
         walk(server, clients, "ours")
+        stand(server, clients, "ours")
     session("ours", after)
-    session("ours-again", lambda server, clients: (gear(server) if args.world == "existing" else None, walk(server, clients, "ours after a restart")))
+    session("ours-again", lambda server, clients: (gear(server, True) if args.world == "existing" else None, walk(server, clients, "ours after a restart")))
     print(f"OK    two players in {'an existing' if args.world == 'existing' else 'a new'} world", flush=True)
 
 
