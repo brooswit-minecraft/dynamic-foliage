@@ -45,9 +45,8 @@ public final class FoliageDrag {
             }
         });
         bus.addListener(ChunkEvent.Unload.class, event -> {
-            if (event.getChunk() instanceof final LevelChunk chunk && chunk.getLevel() instanceof final ServerLevel level
-                    && level.getServer().isSameThread() && LEVELS.get(level) instanceof final LevelDrag drag) {
-                drag.removeChunk(chunk);
+            if (event.getChunk() instanceof final LevelChunk chunk) {
+                chunkUnloaded(chunk);
             }
         });
         bus.addListener(LevelEvent.Unload.class, event -> LEVELS.remove(event.getLevel()));
@@ -69,6 +68,14 @@ public final class FoliageDrag {
     private static void chunkLoaded(final LevelChunk chunk) {
         if (holdsStructure(chunk)) {
             LEVELS.computeIfAbsent((ServerLevel) chunk.getLevel(), LevelDrag::new).addChunk(chunk);
+        }
+    }
+
+    /** A chunk is gone, and all that is known about it with it. */
+    public static void chunkUnloaded(final LevelChunk chunk) {
+        if (chunk.getLevel() instanceof final ServerLevel level && level.getServer().isSameThread()
+                && LEVELS.get(level) instanceof final LevelDrag drag) {
+            drag.removeChunk(chunk);
         }
     }
 

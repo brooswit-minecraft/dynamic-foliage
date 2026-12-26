@@ -63,7 +63,7 @@ In the world's `serverconfig/dynamicfoliage-server.toml`. All but `enabled` work
 | `drag.minContactSpeed` | `0.05` | Slower points, in blocks per second, get no drag. |
 | `drag.maxPointsPerBody` | `256` | |
 | `drag.maxPointsPerTick` | `16384` | The work for all bodies of one dimension: points tested plus chunk sections looked at. Bodies left out come first in the next tick. |
-| `drag.maxStructureBlocksPerTick` | `32768` | Blocks of structures read in one dimension after they appear or change. The rest follows in the next ticks, structures taking turns. |
+| `drag.maxStructureBlocksPerTick` | `32768` | The work on structures that appeared or changed, in one dimension: blocks read, sections passed over and points chosen. The rest follows in the next ticks, structures taking turns. |
 
 The drag's strength is a first guess to be felt out in play: light enough that a car keeps driving, strong enough to notice.
 

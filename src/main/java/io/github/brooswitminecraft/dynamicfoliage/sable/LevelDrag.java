@@ -9,6 +9,7 @@ import io.github.brooswitminecraft.dynamicfoliage.FoliageSettings;
 import io.github.brooswitminecraft.dynamicfoliage.drag.DragSolver;
 import io.github.brooswitminecraft.dynamicfoliage.drag.SectionLookup;
 import io.github.brooswitminecraft.dynamicfoliage.drag.TurnQueue;
+import java.lang.ref.WeakReference;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
@@ -60,11 +61,12 @@ final class LevelDrag {
     final DragTotals totals = new DragTotals();
 
     private static final class NewChunk {
-        final LevelChunk chunk;
+        /** Not held on to: Sable doesn't say so when a structure leaves before its turn here. */
+        final WeakReference<LevelChunk> chunk;
         int tries;
 
         NewChunk(final LevelChunk chunk) {
-            this.chunk = chunk;
+            this.chunk = new WeakReference<>(chunk);
         }
     }
 
@@ -91,7 +93,7 @@ final class LevelDrag {
     void removeChunk(final LevelChunk chunk) {
         final long place = chunk.getPos().toLong();
         final NewChunk waiting = this.newChunks.get(place);
-        if (waiting != null && waiting.chunk == chunk) {
+        if (waiting != null && waiting.chunk.refersTo(chunk)) {
             this.newChunks.remove(place);
         }
         final StructureBody owner = this.owners.get(place);
@@ -109,7 +111,7 @@ final class LevelDrag {
             return;
         }
         final NewChunk waiting = this.newChunks.get(place);
-        if (waiting == null || waiting.chunk != chunk) {
+        if (waiting == null || !waiting.chunk.refersTo(chunk)) {
             this.addChunk(chunk);
         }
     }
@@ -126,10 +128,14 @@ final class LevelDrag {
         for (int i = Math.min(this.newChunks.size(), CHUNKS_PER_TICK); i > 0; i--) {
             final long place = this.newChunks.keySet().iterator().next();
             final NewChunk waiting = this.newChunks.remove(place);
-            final Vec3 middle = Vec3.atCenterOf(waiting.chunk.getPos().getMiddleBlockPosition(0));
+            final LevelChunk chunk = waiting.chunk.get();
+            if (chunk == null) {
+                continue;
+            }
+            final Vec3 middle = Vec3.atCenterOf(chunk.getPos().getMiddleBlockPosition(0));
             final SubLevelAccess structure = SableCompanion.INSTANCE.getContaining(this.level, middle);
             if (structure instanceof final PhysicsPipelineBody body && !body.isRemoved()) {
-                this.assign(place, waiting.chunk, structure);
+                this.assign(place, chunk, structure);
             } else if (++waiting.tries < CHUNK_TRIES) {
                 // Its structure may still be on its way in.
                 this.newChunks.put(place, waiting);
@@ -162,6 +168,7 @@ final class LevelDrag {
         if (body instanceof final StructureBody structure) {
             this.structures.remove(structure.structure, structure);
             structure.samples.places().forEach(place -> this.owners.remove(place, structure));
+            structure.samples.clear();
         } else {
             this.boxes.remove(body.body());
         }
@@ -208,7 +215,7 @@ final class LevelDrag {
         do {
             before = left;
             left = this.unread.round(left, structure -> structure.queued = structure.exists() && structure.samples.hasWork(),
-                    (structure, rest) -> structure.read(now, rest, allowance));
+                    (structure, rest) -> structure.read(now, rest));
         } while (left < before && this.unread.leftOut() == 0);
         this.totals.blocksRead = allowance - left;
         this.totals.skipped += this.unread.leftOut();

@@ -63,29 +63,27 @@ final class StructureBody extends FoliageBody {
         return !this.body().isRemoved() && !this.samples.places().isEmpty();
     }
 
-    /** Reads some of its blocks if any are due. Returns the blocks read, or -1 if the next step needs more than is left. */
-    int read(final long now, final int left, final int allowance) {
+    /** Reads some of its blocks if any are due. Returns what it took, or that the next step needs more than is left. */
+    int read(final long now, final int left) {
         if (now < this.restUntil) {
             return 0;
         }
-        // Even the biggest selection fits into a tick of its own.
-        final int cost = Math.min(this.samples.nextCost(), allowance);
-        if (cost > left) {
-            return -1;
-        }
-        if (this.samples.step()) {
-            this.points = this.samples.points;
-            this.count = this.samples.count;
-            this.setBounds(this.samples.minX, this.samples.minY, this.samples.minZ, this.samples.maxX, this.samples.maxY, this.samples.maxZ);
+        final int used = this.samples.turn(left);
+        if (this.samples.finished()) {
+            final double[] corners = this.samples.bounds();
+            this.setBounds(corners[0], corners[1], corners[2], corners[3], corners[4], corners[5]);
             this.restUntil = now + REST_TICKS;
         }
-        return cost;
+        return used;
     }
 
     @Override
     boolean update(final int limit) {
         final MassData massData = this.body().getMassTracker();
         final Vector3dc com = massData == null ? null : massData.getCenterOfMass();
+        // Without the points of chunks that have left meanwhile.
+        this.points = this.samples.points();
+        this.count = this.samples.count();
         if (com == null || this.count == 0 || !(massData.getMass() > 0.0)) {
             return false;
         }

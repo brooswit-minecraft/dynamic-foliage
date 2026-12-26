@@ -123,7 +123,18 @@ for name, state in on.items():
                   and state["mod"]["bodies"] == 0, known(state))
 check("it went and came back five times", sum(name.startswith("reload.") for name in on) == 12)
 check("switched off, nothing is followed at all", not off["reload.4.back"]["mod"] and not absent["reload.4.back"]["mod"])
-check("leaves slow it after all that", on["reload.push"]["slowed"] == 1, on["reload.push"])
+print("== Every third chunk of it is reported as gone, which Sable 2.0.7 never does by itself, mod on ==")
+for moment in ("running", "frozen", "unread"):
+    gone, later, back = (on[f"partial.{moment}.{part}"] for part in ("gone", "later", "back"))
+    left = {"structures": 1, "chunks": start["plots"] - gone["chunksGone"], "blocks": 1600 - gone["blocksGone"], "waitingChunks": 0}
+    seen = [{key: state["mod"][key] for key in left} for state in (gone, later)]
+    check(f"{moment}: let go of in the same tick, and it stays so", gone["chunksGone"] >= 5 and gone["blocksGone"] > 0 and seen == [left, left],
+          f"{gone['chunksGone']} chunks with {gone['blocksGone']} blocks gone, known: {seen}")
+    check(f"{moment}: the game stood still only when it should", gone["frozen"] == later["frozen"] == (moment == "frozen") and not back["frozen"])
+    check(f"{moment}: the same as at the start when they are back", known(back) == known(start), known(back))
+push = on["reload.push"]
+check("leaves slow it after all that", push["slowed"] == 1, push)
+check("no force once its chunks are gone, and again when they are back", push["slowedWithoutChunks"] == 0 and push["slowedAgain"] == 1, push)
 
 print("== Switched off, against a run without the mod ==")
 for name in sorted(l_absent):
