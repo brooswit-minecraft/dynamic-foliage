@@ -40,6 +40,15 @@ if AIR:  # an aircraft only taxis: the leaves start 8 blocks before it, and ther
         compare.require(text.count(old) == 1, f"the logger changed: {old}")
         text = text.replace(old, new)
     logger.write_text(text, encoding="utf-8")
+# The logger asks for the parts of packs that aren't installed here, and the vehicle mod then throws.
+fitter = Path(os.environ["DRIVE_TEST"]) / "logger" / "QuadTrace.java"
+text = fitter.read_text(encoding="utf-8")
+old = "var items = PackParser.getAllItemsForPack(pack, true);"
+compare.require(text.count(old) == 1, "the logger changed its fitting")
+fitter.write_text(text.replace(old, "java.util.Collection<AItemPack<?>> items; try { items = PackParser.getAllItemsForPack(pack, true); }"
+                               " catch (NullPointerException absent) { continue; }"), encoding="utf-8")
+if any(name.startswith("bell") for name in sys.argv):  # it doesn't taxi: it stands in the leaves with its rotor turning
+    WOOD = (975, 1030)
 compare.SCENES.update({name: (x, (), False) for name, x in LANES.items()})
 
 
