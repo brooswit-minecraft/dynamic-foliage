@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+# One server and two real clients on this machine. Needs a screen, so run it under xvfb-run.
+#   tools/ci/players.sh <on|absent>
+set -uo pipefail
+mode="$1"
+extra=()
+[ "$mode" = absent ] && extra=(-PomitFoliage)
+gradle --no-daemon probeClasses prepareClientWalkerRun prepareClientWatcherRun || exit 1
+
+tools/ci/run-server.sh players "players-$mode-server.log" "${extra[@]}" & server=$!
+for ((s = 0; s < 300; s++)); do
+  grep -qF '[PROBE] READY' "players-$mode-server.log" 2>/dev/null && break
+  kill -0 "$server" 2>/dev/null || break
+  sleep 1
+done
+clients=()
+for player in Walker Watcher; do
+  mkdir -p "run-$player/config"
+  printf '%s\n' onboardAccessibility:false skipMultiplayerWarning:true pauseOnLostFocus:false tutorialStep:none \
+    narrator:0 renderDistance:4 simulationDistance:5 maxFps:30 graphicsMode:0 soundCategory_master:0.0 > "run-$player/options.txt"
+  echo 'earlyWindowControl = false' > "run-$player/config/fml.toml"
+  gradle --no-daemon "runClient$player" "${extra[@]}" < /dev/null > "players-$mode-$player.log" 2>&1 & clients+=($!)
+done
+code=0
+wait "$server" || code=$?
+for ((s = 0; s < 20; s++)); do sleep 1; done
+kill "${clients[@]}" 2>/dev/null
+if [ "$code" -ne 0 ]; then
+  for player in Walker Watcher; do
+    echo "--- $player"
+    grep -nE -A 12 '(ERROR|FATAL)\]|error:|What went wrong' "players-$mode-$player.log" | head -n 80 | cut -c1-300
+    tail -n 25 "players-$mode-$player.log" | cut -c1-300
+  done
+  exit 1
+fi
+grep -hE 'moved (wrongly|too quickly)' "players-$mode-server.log" | cut -c1-200
+python3 - "$mode" <<'P'
+import json, re, sys
+mode = sys.argv[1]
+seen = {}
+for part in ("server", "Walker", "Watcher"):
+    for line in open(f"players-{mode}-{part}.log", encoding="utf-8", errors="replace"):
+        found = re.search(r"\[PROBE\] (\S+) (\{.*\})", line)
+        if found:
+            seen[found[1]] = json.loads(found[2])
+            print(found[1], found[2])
+server, walker, watcher = seen["players"], seen["client.Walker"], seen["client.Watcher"]
+assert server["count"] == 2 and walker["players"] == 2 and watcher["players"] == 2, "both players have to be there"
+passes = mode == "on"
+for view in (server["furthestX"], walker["walkerFurthestX"], watcher["walkerFurthestX"]):
+    # Through the leaves and up to the stone at x = 16, or stopped by the leaves at x = 6.
+    assert (15.5 < view < 15.75) if passes else (5.5 < view < 5.75), f"the walker got to {view}"
+assert walker["leavesSolid"] != passes and watcher["leavesSolid"] != passes, "a client sees the leaves differently"
+assert walker["pulledBack"] == 0, "the server pulled the walker back"
+P
