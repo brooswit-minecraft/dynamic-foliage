@@ -19,7 +19,10 @@ for player in Walker Watcher; do
   printf '%s\n' onboardAccessibility:false skipMultiplayerWarning:true pauseOnLostFocus:false tutorialStep:none \
     narrator:0 renderDistance:4 simulationDistance:5 maxFps:30 graphicsMode:0 soundCategory_master:0.0 > "run-$player/options.txt"
   echo 'earlyWindowControl = false' > "run-$player/config/fml.toml"
-  gradle --no-daemon "runClient$player" "${extra[@]}" < /dev/null > "players-$mode-$player.log" 2>&1 & clients+=($!)
+  # Each client unpacks the same graphics libraries when it starts, so each needs a temporary folder of its own.
+  mkdir -p "run-$player/tmp"
+  JAVA_TOOL_OPTIONS="-Djava.io.tmpdir=$PWD/run-$player/tmp" \
+    gradle --no-daemon "runClient$player" "${extra[@]}" < /dev/null > "players-$mode-$player.log" 2>&1 & clients+=($!)
 done
 code=0
 # A client that is gone before the server has finished never comes back: tell run-server.sh, which waits for this line.
