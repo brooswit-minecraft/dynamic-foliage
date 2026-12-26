@@ -35,7 +35,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         with: { name: jars, path: out/*.jar, retention-days: 2 }
   drive:
-    name: ${{ matrix.vehicle }}
+    name: ${{ matrix.vehicle }} ${{ matrix.again }}
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 90
@@ -43,7 +43,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { pack: belroftmotors, vehicle: starfish, mods: belroft, water: '1', air: '', runs: 'ours-1@clear,ours-1@wood' }
+          - { pack: belroftmotors, vehicle: starfish, mods: belroft, water: '1', air: '', runs: 'ours-1@wood', again: '1' }
+          - { pack: belroftmotors, vehicle: starfish, mods: belroft, water: '1', air: '', runs: 'ours-1@wood', again: '2' }
+          - { pack: belroftmotors, vehicle: starfish, mods: belroft, water: '1', air: '', runs: 'ours-1@wood', again: '3' }
     steps:
       - uses: actions/checkout@v7
         with: { persist-credentials: false }
