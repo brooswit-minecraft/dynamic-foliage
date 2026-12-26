@@ -43,11 +43,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { pack: mtsofficialpack, vehicle: mc172, mods: none, air: '--air', runs: 'ours-1@clear,ours-1@wood,ours-1@leftside,ours-1@trunk,passable-1@wood' }
-          - { pack: mtsofficialpack, vehicle: bell206, mods: none, air: '--air', runs: 'ours-1@clear,ours-1@wood' }
-          - { pack: unucivil, vehicle: unucivil_plane_unu_aurornis, mods: unu, air: '--air', runs: 'ours-1@clear,ours-1@wood,ours-1@leftside' }
-          - { pack: unucivil, vehicle: unucivil_vehicle_unu_diplomat_sedan, mods: unu, air: '', runs: 'ours-1@clear,ours-1@wood,ours-1@trunk' }
-          - { pack: belroftmotors, vehicle: silver, mods: belroft, air: '', runs: 'ours-1@clear,ours-1@wood,ours-1@trunk' }
+          - { pack: belroftmotors, vehicle: starfish, mods: belroft, water: '1', air: '', runs: 'ours-1@clear,ours-1@wood,ours-1@leftside,ours-1@trunk' }
+          - { pack: unucivil, vehicle: unucivil_boat_unu_dingy, mods: unu, water: '1', air: '', runs: 'ours-1@clear,ours-1@wood,ours-1@leftside' }
+          - { pack: auto, vehicle: trin_urlon_sedan_n_comfort, mods: trin, water: '', air: '', runs: 'ours-1@clear,ours-1@wood,ours-1@trunk' }
     steps:
       - uses: actions/checkout@v7
         with: { persist-credentials: false }
@@ -84,6 +82,7 @@ jobs:
       - name: Drive
         env:
           LIBGL_ALWAYS_SOFTWARE: '1'
+          ON_WATER: ${{ matrix.water }}
           ALSOFT_DRIVERS: 'null'
           SICKOS_SCRIPTS: ${{ github.workspace }}/sickos/scripts
           DRIVE_TEST: ${{ github.workspace }}/div/qa/drive-compare
@@ -91,8 +90,10 @@ jobs:
           export OUR_JAR="$(ls build/ours/dynamicfoliage-*.jar)"
           # Aircraft hardly move on the released vehicle mod, so they use the build with the thrust fix.
           base=build/div/base.jar; if [ -n "${{ matrix.air }}" ]; then base=build/ours/vehicles-new.jar; fi
+          pack=${{ matrix.pack }}
+          if [ "$pack" = auto ]; then pack="$(for jar in build/packs/*.jar; do unzip -Z1 "$jar"; done | grep "/${{ matrix.vehicle }}.json" | grep /vehicles/ | head -1 | cut -d/ -f2)"; echo "pack $pack"; fi
           xvfb-run -a -s "-screen 0 854x480x24" python3 qa/vehicle/drive_foliage.py \
-            --work build/drive --pack ${{ matrix.pack }} --vehicle ${{ matrix.vehicle }} --item auto \
+            --work build/drive --pack $pack --vehicle ${{ matrix.vehicle }} --item auto \
             --runs "${{ matrix.runs }}" --base $base --extra build/packs ${{ matrix.air }} \
             --bootstrap build/tools/bootstrap.jar --installer build/tools/installer.jar
       - name: Say what is still running

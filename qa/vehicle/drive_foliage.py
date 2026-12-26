@@ -114,6 +114,29 @@ def who_needs(mods, wanted):
     print(f"NEEDS looked through {len(jars)} jars for {wanted}", flush=True)
 
 
+if os.environ.get("ON_WATER") == "1":  # a boat: a canal three deep, and a dry pad to put it on that is flooded at the start
+    on_ready = compare.client.drive_step
+
+    def canal(server):
+        track(server)
+        server.run("forceload add 70 930 280 1140", r"chunks? in minecraft:overworld|Marked", 300)
+        time.sleep(20)
+        for x in LANES.values():
+            for low, high, block in ((156, 156, "stone"), (157, 159, "water")):
+                server.run(f"fill {x - 14} {low} 940 {x + 14} {high} 1130 minecraft:{block}", r"Successfully filled", 60)
+            server.run(f"fill {x - 14} 157 968 {x + 14} 159 992 minecraft:stone", r"Successfully filled", 60)
+        server.run("forceload remove all", r"[Uu]nmarked|no longer|removed", 60)
+        server.run("save-all flush", r"Saved the game", 300)
+
+    def launch(server, words):
+        if words[0] == "READY":
+            x = LANES[compare.STATE["scene"]]
+            server.run(f"fill {x - 14} 157 968 {x + 14} 159 992 minecraft:water", r"Successfully filled", 60)
+            time.sleep(6)
+            print("AFLOAT", {k: compare.rows()[-1][k] for k in ("x", "y", "z", "rollDeg", "noseUp")}, flush=True)
+        return on_ready(server, words)
+    compare.client.drive_step = launch
+
 original = compare.drive
 
 
@@ -164,7 +187,7 @@ def drive(name, base, work, vehicle, neoforge, project):
     return result
 
 
-compare.make_ground = track
+compare.make_ground = canal if os.environ.get("ON_WATER") == "1" else track
 compare.ramp_script = keys
 compare.drive = drive
 sys.exit(compare.main())
