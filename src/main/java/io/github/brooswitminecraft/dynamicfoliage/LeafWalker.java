@@ -22,16 +22,22 @@ import net.minecraft.world.phys.shapes.Shapes;
 public final class LeafWalker {
     public static final ResourceKey<Enchantment> KEY = ResourceKey.create(Registries.ENCHANTMENT,
             ResourceLocation.fromNamespaceAndPath("passablefoliage", "leaf_walker"));
+    /** Whoever has fallen further than this, in blocks, goes through, and the leaves break the fall. */
+    private static final float HOLDS_UP_TO = 4.0F;
 
     private LeafWalker() {
     }
 
-    /** True for a wearer who is above the block and isn't sneaking. From the side and from below, foliage stays open. */
+    /**
+     * True for a wearer who is above the block, isn't sneaking and doesn't come down in a long fall. From the side and
+     * from below, foliage stays open.
+     */
     public static boolean standsOn(final BlockPos pos, final CollisionContext context) {
         return context instanceof final EntityCollisionContext who
                 && who.getEntity() instanceof final LivingEntity wearer
                 && context.isAbove(Shapes.block(), pos, false)
                 && !context.isDescending()
+                && wearer.fallDistance <= HOLDS_UP_TO
                 && wears(wearer);
     }
 
