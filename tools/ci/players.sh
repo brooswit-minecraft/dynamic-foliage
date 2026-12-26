@@ -22,6 +22,15 @@ for player in Walker Watcher; do
   gradle --no-daemon "runClient$player" "${extra[@]}" < /dev/null > "players-$mode-$player.log" 2>&1 & clients+=($!)
 done
 code=0
+# A client that is gone before the server has finished never comes back: tell run-server.sh, which waits for this line.
+while kill -0 "$server" 2>/dev/null; do
+  for client in "${clients[@]}"; do
+    if ! kill -0 "$client" 2>/dev/null && ! grep -qF '[PROBE] COMPLETE' "players-$mode-server.log"; then
+      echo '[PROBE] FAILED a client ended too early' >> "players-$mode-server.log"
+    fi
+  done
+  sleep 2
+done
 wait "$server" || code=$?
 for ((s = 0; s < 20; s++)); do sleep 1; done
 kill "${clients[@]}" 2>/dev/null
@@ -30,6 +39,7 @@ if [ "$code" -ne 0 ]; then
     echo "--- $player"
     grep -nE -A 12 '(ERROR|FATAL)\]|error:|What went wrong' "players-$mode-$player.log" | head -n 80 | cut -c1-300
     tail -n 25 "players-$mode-$player.log" | cut -c1-300
+    head -n 60 "run-$player"/crash-reports/*.txt 2>/dev/null | cut -c1-300
   done
   exit 1
 fi
