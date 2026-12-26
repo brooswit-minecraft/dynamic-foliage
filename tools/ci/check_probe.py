@@ -162,7 +162,11 @@ stand = on["standing"]
 check("boots with the old enchantment hold their wearer on leaves", on["creature.boots"]["y"] > 6.9 and on["creature.zombieLeaves"]["y"] < 1.5,
       f"boots {on['creature.boots']['y']}, bare feet {on['creature.zombieLeaves']['y']}")
 check("sneaking lets the wearer down", on["creature.bootsSneaking"]["y"] < 1.5, on["creature.bootsSneaking"]["y"])
+check("a wearer in a long fall goes through, and lives", on["creature.bootsLongFall"]["y"] < 1.5 and on["creature.bootsLongFall"]["alive"],
+      on["creature.bootsLongFall"])
 check("only from above, and only with the boots", [key for key in stand if stand[key]] == ["enchanted", "bootsAbove"], stand)
+check("an old book goes on boots at an anvil", "iron_boots" in on["anvil"]["made"] and "leaf_walker" in on["anvil"]["enchantments"]
+      and not on["anvil"]["bookLeft"] and "boots" not in absent["anvil"]["made"], on["anvil"])
 check("without the mod the game knows no such enchantment", not absent["standing"]["enchanted"])
 check("switched off, leaves are solid for everybody", all(off["standing"].values()), off["standing"])
 check("an arrow flies through leaves", on["creature.arrow"]["x"] > 10 and absent["creature.arrow"]["x"] < 7,

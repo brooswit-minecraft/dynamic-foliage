@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
@@ -17,6 +18,8 @@ import net.minecraft.world.entity.item.FallingBlockEntity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Husk;
 import net.minecraft.world.entity.projectile.Arrow;
+import net.minecraft.world.inventory.AnvilMenu;
+import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Explosion;
@@ -26,6 +29,7 @@ import net.minecraft.world.level.block.MultifaceBlock;
 import net.minecraft.world.level.pathfinder.PathComputationType;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
+import net.neoforged.neoforge.common.util.FakePlayerFactory;
 import org.joml.Vector3d;
 
 /** Bodies, creatures and block rules, each in leaves and beside leaves. */
@@ -179,8 +183,8 @@ final class CheckGroup implements FoliageProbe.Group {
                 Ground.fill(level, 1, 103, z + 1, 1, 103, z + 1, Blocks.GLASS.defaultBlockState());
             }
         }
-        // Two more shafts with a roof of leaves, for boots that stand on leaves.
-        for (int i = 0; i < 2; i++) {
+        // Three more shafts with a roof of leaves, for boots that stand on leaves.
+        for (int i = 0; i < 3; i++) {
             final int z = BOOTS_Z + i * 8;
             Ground.fill(level, 0, 99, z, 2, 125, z + 2, Blocks.GLASS.defaultBlockState());
             Ground.fill(level, 1, 100, z + 1, 1, 125, z + 1, Blocks.AIR.defaultBlockState());
@@ -243,14 +247,15 @@ final class CheckGroup implements FoliageProbe.Group {
         level.registryAccess().registryOrThrow(Registries.ENCHANTMENT)
                 .getHolder(ResourceLocation.fromNamespaceAndPath("passablefoliage", "leaf_walker"))
                 .ifPresent(enchantment -> boots.enchant(enchantment, 1));
-        for (int i = 0; i < 2; i++) {
-            final Husk wearer = this.spawn(level, i == 0 ? "boots" : "bootsSneaking", EntityType.HUSK.create(level),
-                    1.5, 110.0, BOOTS_Z + i * 8 + 1.5);
+        for (int i = 0; i < 3; i++) {
+            final Husk wearer = this.spawn(level, i == 0 ? "boots" : i == 1 ? "bootsSneaking" : "bootsLongFall",
+                    EntityType.HUSK.create(level), 1.5, i == 2 ? 123.0 : 110.0, BOOTS_Z + i * 8 + 1.5);
             wearer.setSilent(true);
             wearer.setItemSlot(EquipmentSlot.FEET, boots.copy());
             wearer.setShiftKeyDown(i == 1);
         }
         this.standing(level, boots);
+        this.anvil(level);
 
         final double z = 28 * 16 + 2.5;
         final Arrow arrow = this.spawn(level, "arrow", new Arrow(level, 2.0, 103.0, z, new ItemStack(Items.ARROW), null), 2.0, 103.0, z);
@@ -260,6 +265,29 @@ final class CheckGroup implements FoliageProbe.Group {
         FoliageProbe.result("sight", "{\"throughLeaves\":" + near.hasLineOfSight(far)
                 + ",\"blastThroughLeaves\":" + Explosion.getSeenPercent(new Vec3(9.0, 101.0, z), near)
                 + ",\"blastInTheOpen\":" + Explosion.getSeenPercent(new Vec3(5.5, 101.0, z), near) + "}");
+    }
+
+    /** An old book put on boots at a real anvil. Without the mod the book is a blank one. */
+    private void anvil(final ServerLevel level) {
+        final BlockPos pos = new BlockPos(9, 100, 28 * 16 + 1);
+        level.setBlockAndUpdate(pos, Blocks.ANVIL.defaultBlockState());
+        final var player = FakePlayerFactory.getMinecraft(level);
+        player.setPos(9.5, 100.0, pos.getZ() + 2.5);
+        player.setExperienceLevels(30);
+        final var menu = (AnvilMenu) level.getBlockState(pos).getMenuProvider(level, pos).createMenu(1, player.getInventory(), player);
+        final ItemStack book = new ItemStack(Items.ENCHANTED_BOOK);
+        level.registryAccess().registryOrThrow(Registries.ENCHANTMENT)
+                .getHolder(ResourceLocation.fromNamespaceAndPath("passablefoliage", "leaf_walker"))
+                .ifPresent(enchantment -> book.enchant(enchantment, 1));
+        menu.getSlot(AnvilMenu.INPUT_SLOT).set(new ItemStack(Items.IRON_BOOTS));
+        menu.getSlot(AnvilMenu.ADDITIONAL_SLOT).set(book);
+        final int cost = menu.getCost();
+        menu.clicked(AnvilMenu.RESULT_SLOT, 0, ClickType.PICKUP, player);
+        final ItemStack made = menu.getCarried();
+        FoliageProbe.result("anvil", "{\"made\":\"" + made + "\",\"enchantments\":\"" + made.getEnchantments().keySet().stream()
+                .map(Holder::getRegisteredName).toList() + "\",\"cost\":" + cost + ",\"levelsLeft\":" + player.experienceLevel
+                + ",\"bookLeft\":" + menu.getSlot(AnvilMenu.ADDITIONAL_SLOT).hasItem() + "}");
+        level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
     }
 
     /** Whether a leaf block is solid for somebody above it, beside it and below it. */
