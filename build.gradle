@@ -108,3 +108,9 @@ test { useJUnitPlatform() }
 check.dependsOn probeClasses
 
 jar { from('LICENSE') }
+
+// The same commit and version give the same jar, wherever and whenever it is built.
+tasks.withType(AbstractArchiveTask).configureEach {
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
+}

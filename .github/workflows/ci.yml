@@ -1,4 +1,4 @@
-# Builds and checks. Publishes nothing.
+# Builds and checks. Publishes nothing: release.yml does that, when started by hand.
 name: CI
 
 on:
@@ -35,6 +35,19 @@ jobs:
         with:
           name: dynamicfoliage-${{ github.sha }}
           path: build/libs/*.jar
+      - name: What a release of this commit would hold
+        env:
+          COMMIT: ${{ github.sha }}
+        run: |
+          python3 tools/release/test_release.py
+          version="$(python3 tools/release/release.py newest)"
+          for i in 1 2; do
+            gradle --no-daemon --quiet clean jar "-Pmod_version=$version"
+            python3 tools/release/release.py pack "$version" "$COMMIT" "build/libs/dynamicfoliage-$version.jar" "$RUNNER_TEMP/release-$i"
+          done
+          # Built twice, it has to be the same file.
+          diff -r "$RUNNER_TEMP/release-1" "$RUNNER_TEMP/release-2"
+          cat "$RUNNER_TEMP/release-1/notes.md"
 
   checks:
     name: In-game checks (${{ matrix.mode }})

@@ -7,7 +7,7 @@ A NeoForge 1.21.1 mod for servers and clients.
   leaves. Leaves on one side of a floating or falling body turn it to that side; a car on its wheels is slowed but
   keeps its heading.
 
-This is a prototype under review. Nothing has been released.
+[Releases](https://github.com/brooswit-minecraft/dynamic-foliage/releases) are on GitHub only. What is in each: [CHANGELOG.md](CHANGELOG.md).
 
 ## Needs
 
@@ -92,8 +92,23 @@ tools/ci/run-server.sh checks checks-on.log
 
 GitHub runs them with the mod on, switched off and absent, and compares the three. It also joins two real players to
 one server, starts a server without Sable, and measures what many moving bodies cost, with and without a
-wide, thin structure among them. No workflow in this repository
-publishes anything.
+wide, thin structure among them.
+
+## Releasing
+
+Nothing is released by itself, neither by a merge nor by a tag. Somebody starts it by hand:
+
+1. The pull request that is to be released adds a section for its version at the top of `CHANGELOG.md`.
+2. After the merge, when CI has passed on main: **Actions**, **Release**, **Run workflow**, with the version and the full
+   commit id. Or:
+
+```
+gh workflow run release.yml -f version=0.1.0 -f commit=<40 characters>
+```
+
+It publishes only if that commit is on main, CI passed on exactly that commit, the changelog has a section for the
+version, and the version is newer than every released one. It then builds the jar, looks into it, and puts it on
+GitHub with its checksum. The same commit gives the same jar again, and CI prints the checksum it would have.
 
 ## Licence
 
