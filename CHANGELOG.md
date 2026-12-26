@@ -15,5 +15,5 @@ server and on every client.
 - Every strength and limit is a setting in the world's `serverconfig/dynamicfoliage-server.toml`.
 - Sickos Observability gets five totals a second when it is installed and switched on.
 - Boots enchanted with Passable Foliage's Leaf Walker keep that enchantment when this mod takes its place, and their
-  wearer still stands on leaves. Sneaking lets them down, and so does a fall of more than about 4 blocks. This mod
+  wearer still stands on leaves. Sneaking lets them down, and so does a fall of more than about 5 blocks. This mod
   adds no way to find or make new ones.
