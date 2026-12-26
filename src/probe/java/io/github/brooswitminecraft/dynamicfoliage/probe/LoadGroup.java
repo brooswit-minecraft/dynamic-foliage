@@ -42,6 +42,8 @@ final class LoadGroup implements FoliageProbe.Group {
     /** The most the mod did in any tick of a part, from the first one on. */
     private final Map<String, Integer> most = new LinkedHashMap<>();
     private long slowed;
+    /** Every tick in which blocks of structures were read: how many, and how long all of our work took. */
+    private final List<String> reading = new ArrayList<>();
 
     @Override
     public boolean before(final ServerLevel level) {
@@ -192,6 +194,9 @@ final class LoadGroup implements FoliageProbe.Group {
             final Map<String, Integer> work = Inside.describe(level);
             work.forEach((name, value) -> this.most.merge(name, value, Math::max));
             this.most.merge("work", work.getOrDefault("points", 0) + work.getOrDefault("sections", 0), Math::max);
+            if (work.getOrDefault("blocksRead", 0) > 0) {
+                this.reading.add(String.format(Locale.ROOT, "[%d,%.3f]", work.get("blocksRead"), (now - this.handlerStart) / 1.0E6));
+            }
             if (i >= 0) {
                 this.slowed += work.getOrDefault("slowed", 0);
             }
@@ -202,7 +207,8 @@ final class LoadGroup implements FoliageProbe.Group {
         FoliageProbe.result("load." + this.parts[this.part], "{\"bodies\":" + (this.lanes.size() + (this.frameHandle == null ? 0 : 1))
                 + ",\"handler\":" + summary(this.handler) + ",\"levelTick\":" + summary(this.tick)
                 + String.format(Locale.ROOT, ",\"settlingMaxMs\":%.4f,\"slowedATick\":%.1f,\"frameChunks\":%d,\"most\":",
-                this.settling / 1.0E6, (double) this.slowed / MEASURED, this.plots.loaded.size()) + Inside.json(this.most) + "}");
+                this.settling / 1.0E6, (double) this.slowed / MEASURED, this.plots.loaded.size()) + Inside.json(this.most) + ",\"reading\":" + this.reading + "}");
+        this.reading.clear();
         this.most.clear();
         this.settling = this.slowed = 0L;
     }

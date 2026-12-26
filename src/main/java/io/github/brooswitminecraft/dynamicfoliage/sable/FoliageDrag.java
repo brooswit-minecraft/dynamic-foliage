@@ -60,6 +60,9 @@ public final class FoliageDrag {
 
     /** Sable took in a box. Its level is worked out later, because Sable may still be setting up. */
     public static void boxAdded(final BoxPhysicsObject box, final SubLevelPhysicsSystem system) {
+        if (!FoliageSettings.current().enabled()) {
+            return;
+        }
         NEW_BOXES.add(new NewBox(new WeakReference<>(box), new WeakReference<>(system)));
     }
 
@@ -77,7 +80,7 @@ public final class FoliageDrag {
     }
 
     private static boolean holdsStructure(final LevelChunk chunk) {
-        return chunk.getLevel() instanceof final ServerLevel level && level.getServer().isSameThread()
+        return FoliageSettings.current().enabled() && chunk.getLevel() instanceof final ServerLevel level && level.getServer().isSameThread()
                 && SableCompanion.INSTANCE.isInPlotGrid(level, Vec3.atCenterOf(chunk.getPos().getMiddleBlockPosition(0)));
     }
 
@@ -106,8 +109,12 @@ public final class FoliageDrag {
 
         final LevelDrag drag = LEVELS.get(level);
         final FoliageSettings settings = FoliageSettings.current();
+        if (drag == null) {
+            return;
+        }
         // Sable stands still when the game does, and impulses would pile up meanwhile.
-        if (drag == null || !settings.dragEnabled() || !level.tickRateManager().runsNormally()) {
+        if (!settings.dragEnabled() || !level.tickRateManager().runsNormally()) {
+            drag.idle();
             return;
         }
         final boolean timed = METRICS.wantsTimes(level.getGameTime());

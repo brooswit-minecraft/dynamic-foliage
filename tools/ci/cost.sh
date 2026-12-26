@@ -39,6 +39,8 @@ for (run, part), figures in runs.items():
     if run != "mod-off":
         print(f"{run:8} {part:7} slowest tick {max(figures['settlingMaxMs'], figures['handler']['maxMs']):.3f} ms, "
               f"{figures['slowedATick']} of {figures['bodies']} slowed a tick, {figures['frameChunks']} structure chunks, {figures['most']}")
+        if figures["reading"]:
+            print(f"{'':16} ticks that read structure blocks, [blocks, all our work in ms]: {figures['reading']}")
         most = figures["most"]
         assert most.get("work", 0) <= 16384 and most.get("blocksRead", 0) <= 32768, "more work than allowed"
 for run in ("absent", "off", "on"):

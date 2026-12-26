@@ -84,7 +84,10 @@ final class LevelDrag {
         this.newChunks.put(chunk.getPos().toLong(), new NewChunk(chunk));
     }
 
-    /** A chunk was unloaded. Another one may be at its place already, and stays. */
+    /**
+     * A chunk was unloaded. Another one may be at its place already, and stays. Sable 2.0.7 doesn't report the
+     * chunks of a structure that leaves with its land: it removes the body, and {@link #keep} forgets all of it.
+     */
     void removeChunk(final LevelChunk chunk) {
         final long place = chunk.getPos().toLong();
         final NewChunk waiting = this.newChunks.get(place);
@@ -163,6 +166,13 @@ final class LevelDrag {
             this.boxes.remove(body.body());
         }
         return false;
+    }
+
+    /** A tick without drag: only keeps track of what comes and goes, so that nothing that is gone is held on to. */
+    void idle() {
+        this.matchChunks();
+        this.unread.round(1, structure -> structure.queued = structure.exists(), (structure, left) -> 0);
+        this.bodies.round(1, this::keep, (body, left) -> 0);
     }
 
     void tick(final FoliageSettings settings, final boolean timed) {

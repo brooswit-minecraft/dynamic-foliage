@@ -114,14 +114,15 @@ check("every block of it is known", known(start) == {"structures": 1, "chunks": 
       f"{start['plots']} chunks there, {known(start)}")
 for name, state in on.items():
     if re.fullmatch(r"reload\.\d+\.(away|back)", name):
-        print(f"     {name} ({state['kind']}): {state['loads']} chunks loaded, {state['unloads']} unloaded, {state['plots']} there, "
-              f"same chunk object again {state['sameChunkAgain']}, old body removed {state['oldBodyRemoved']}, {known(state)}")
+        print(f"     {name} ({state['kind']} of its land): {state['loads']} chunks reported as loaded, {state['unloads']} as unloaded, "
+              f"{state['sameChunkAgain']} of them seen before, old body removed: {state['oldBodyRemoved']}")
         if name.endswith("back"):
             check(f"{name}: the same as at the start", known(state) == known(start), known(state))
         else:
-            check(f"{name}: nothing is kept that isn't there", state["mod"]["chunks"] == state["plots"]
-                  and (state["plots"] or not state["mod"]["blocks"] and not state["mod"]["structures"]), known(state))
-check("its land really was unloaded", all(on[f"reload.{i}.away"]["unloads"] > 0 for i in (0, 2, 4)))
+            check(f"{name}: Sable lets go of it, and nothing of it is kept", state["oldBodyRemoved"] and not any(known(state).values())
+                  and state["mod"]["bodies"] == 0, known(state))
+check("it went and came back five times", sum(name.startswith("reload.") for name in on) == 12)
+check("switched off, nothing is followed at all", not off["reload.4.back"]["mod"] and not absent["reload.4.back"]["mod"])
 check("leaves slow it after all that", on["reload.push"]["slowed"] == 1, on["reload.push"])
 
 print("== Switched off, against a run without the mod ==")
