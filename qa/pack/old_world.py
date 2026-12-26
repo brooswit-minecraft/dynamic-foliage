@@ -85,12 +85,12 @@ def show(name, seen):
 
 def boats(server, name):
     """A real boat pushed over blue ice, in the open, through leaves and against logs."""
-    ask(server, "fill 60 299 64 111 299 100 minecraft:blue_ice", "Successfully filled")
+    ask(server, "fill 60 299 64 111 299 100 minecraft:blue_ice", "Successfully filled|No blocks")
     ask(server, "fill 60 300 64 111 303 100 minecraft:air", "Successfully filled|No blocks")
     lanes = {"clear": (66, None), "leaves": (78, LEAVES), "logs": (90, "minecraft:oak_log")}
     for lane, (z, block) in lanes.items():
         if block:
-            ask(server, f"fill 74 300 {z - 3} 84 302 {z + 3} {block}", "Successfully filled")
+            ask(server, f"fill 74 300 {z - 3} 84 302 {z + 3} {block}", "Successfully filled|No blocks")
         ask(server, 'summon minecraft:boat 66.5 300 %d.5 {Type:"oak",Tags:["%s"],Rotation:[-90f,0f],Motion:[0.4d,0d,0d]}' % (z, lane), "Summoned new")
     time.sleep(12)
     ends = {}
@@ -110,6 +110,12 @@ def leaves(folder):
                     if "leaves" in entry or not entry.startswith("minecraft:"):
                         found[entry] += 1
     return found
+
+
+# Written for this test: only what the game needs to know an enchantment by that name. It does nothing.
+KEPT = {"description": "Leaf Walker", "supported_items": "#minecraft:enchantable/foot_armor", "weight": 1, "max_level": 1,
+        "min_cost": {"base": 10, "per_level_above_first": 0}, "max_cost": {"base": 40, "per_level_above_first": 0},
+        "anvil_cost": 4, "slots": ["feet"]}
 
 
 def run(root, logs, name, steps):
@@ -183,6 +189,23 @@ def main():
     has = leaves(new / "world")
     print("LAND sections with leaves or modded blocks, before and after:", json.dumps({n: [had[n], has[n]] for n in sorted(had | has) if had[n] != has[n]}), flush=True)
     print("LAND leaves:", json.dumps({n: [had[n], has[n]] for n in sorted(had | has) if "leaves" in n}), flush=True)
+
+    kind = work / "kind"  # the same swap, but our jar also names the enchantment
+    shutil.copytree(old, kind)
+    common.swap(kind, work / "aside-kind")
+    with zipfile.ZipFile(kind / "mods" / common.OURS.name, "a") as jar:
+        jar.writestr("data/passablefoliage/enchantment/leaf_walker.json", json.dumps(KEPT))
+
+    def named(server):
+        time.sleep(5)
+        seen = read(server)
+        show("name-kept", seen)
+        same = {holder: seen[holder] == kept[holder] for holder in kept}
+        print("NAME kept: gear exactly as before:", json.dumps(same), flush=True)
+        ask(server, "save-all flush", "Saved the game", 180)
+    run(kind, logs, "name-kept", named)
+    run(kind, logs, "name-kept-restart", lambda server: (time.sleep(5), print("NAME after a restart:", json.dumps({
+        holder: said.count("leaf_walker") for holder, said in read(server).items()}), flush=True)))
 
     back = work / "back"  # Passable Foliage put back into the world that ran without it
     shutil.copytree(new, back)

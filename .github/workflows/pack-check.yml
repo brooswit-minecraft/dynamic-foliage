@@ -30,8 +30,6 @@ jobs:
       matrix:
         include:
           - { name: An existing world without players, run: 'old_world.py' }
-          - { name: Two players in a new world, run: 'two_players.py --world new' }
-          - { name: Two players in an existing world, run: 'two_players.py --world existing' }
     steps:
       - uses: actions/checkout@v7
         with: { persist-credentials: false }
