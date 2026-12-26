@@ -47,6 +47,22 @@ old = "var items = PackParser.getAllItemsForPack(pack, true);"
 compare.require(text.count(old) == 1, "the logger changed its fitting")
 fitter.write_text(text.replace(old, "java.util.Collection<AItemPack<?>> items; try { items = PackParser.getAllItemsForPack(pack, true); }"
                                " catch (NullPointerException absent) { continue; }"), encoding="utf-8")
+if os.environ.get("ON_WATER") == "1":  # the packs leave starting a boat to a button in its panel: press it, and put it in gear
+    text = fitter.read_text(encoding="utf-8")
+    old = "        if (air) {\n"
+    compare.require(text.count(old) == 1, "the logger changed its first step")
+    fitter.write_text(text.replace(old, """        for (EntityVehicleF_Physics boat : WrapperWorld.getWrapperFor(event.getServer().overworld()).getEntitiesOfType(EntityVehicleF_Physics.class)) {
+            for (PartEngine engine : boat.engines) {
+                if (!engine.running && age > 60 && age % 100 == 0) {
+                    say("BOAT starting an engine, running=" + engine.running + " rpm=" + engine.rpm + " in water=" + engine.isInLiquid() + " fuel=" + boat.fuelTank.getFluidLevel());
+                    engine.autoStartEngine();
+                    minecrafttransportsimulator.mcinterface.InterfaceManager.packetInterface.sendToAllClients(new minecrafttransportsimulator.packets.instances.PacketPartEngine(engine, minecrafttransportsimulator.packets.instances.PacketPartEngine.Signal.AS_ON));
+                } else if (engine.running && engine.currentGearVar.currentValue < 1) {
+                    engine.currentGearVar.setTo(1, true);
+                }
+            }
+        }
+""" + old), encoding="utf-8")
 if any(name.startswith("bell") for name in sys.argv):  # it doesn't taxi: it stands in the leaves with its rotor turning
     WOOD = (975, 1030)
 compare.SCENES.update({name: (x, (), False) for name, x in LANES.items()})
