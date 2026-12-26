@@ -45,7 +45,6 @@ jobs:
         include:
           - { pack: belroftmotors, vehicle: starfish, mods: belroft, water: '1', air: '', runs: 'ours-1@wood', again: '1' }
           - { pack: belroftmotors, vehicle: starfish, mods: belroft, water: '1', air: '', runs: 'ours-1@wood', again: '2' }
-          - { pack: belroftmotors, vehicle: starfish, mods: belroft, water: '1', air: '', runs: 'ours-1@wood', again: '3' }
     steps:
       - uses: actions/checkout@v7
         with: { persist-credentials: false }
@@ -83,6 +82,7 @@ jobs:
         env:
           LIBGL_ALWAYS_SOFTWARE: '1'
           ON_WATER: ${{ matrix.water }}
+          JAVA_TOOL_OPTIONS: '-Ddiv.debugGroundContact=true'
           ALSOFT_DRIVERS: 'null'
           SICKOS_SCRIPTS: ${{ github.workspace }}/sickos/scripts
           DRIVE_TEST: ${{ github.workspace }}/div/qa/drive-compare
@@ -96,6 +96,9 @@ jobs:
             --work build/drive --pack $pack --vehicle ${{ matrix.vehicle }} --item auto \
             --runs "${{ matrix.runs }}" --base $base --extra build/packs ${{ matrix.air }} \
             --bootstrap build/tools/bootstrap.jar --installer build/tools/installer.jar
+      - name: Say whether the vehicle is a Sable body
+        if: always()
+        run: grep -rhaE 'DIV debugGroundContact' build/drive --include='*.log' | grep -E 'classify|constructed|early|ineligible|ENABLED' | cut -c1-330 | sort | uniq -c | head -40
       - name: Say what is still running
         if: always()
         run: pgrep -af 'java|Xvfb' || echo "no game process is left"
