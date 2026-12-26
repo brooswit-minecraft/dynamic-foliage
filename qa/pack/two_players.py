@@ -57,6 +57,8 @@ def join(server, clients, made):
             require(time.monotonic() < end and clients[name].process.poll() is None, f"{name} never drew the world")
             time.sleep(1)
         print(f"OK    {name} joined and draws the world", flush=True)
+        print(f"AT    {name} at {place(server, name)}, health and falling", ask(server, f"data get entity {name} Health", r"entity data: (.*)").group(1),
+              ask(server, f"data get entity {name} FallDistance", r"entity data: (.*)").group(1), flush=True)
 
 
 def leave(server, clients):
@@ -208,9 +210,14 @@ def main():
                 steps(server, clients)
                 leave(server, clients)
             except Exception:
-                for name in clients:
+                for name, client in clients.items():
+                    seen = [row for row in client.rows() if row[1] == "Walker"]
+                    print(f"SEEN by {name}: " + " ".join(f"{row[0]}:{row[4]}" for row in seen[:60] + seen[-60:]), flush=True)
                     lines = (logs / f"{when}-{name}.log").read_text(encoding="utf-8", errors="replace").splitlines()
                     print(f"--- {name}\n" + "\n".join(line[:260] for line in [x for x in lines if "/ERROR]" in x or "/FATAL]" in x or "error:" in x][-25:] + lines[-25:]), flush=True)
+                for path in root.glob("logs/latest.log"):
+                    lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+                    print("--- server\n" + "\n".join(line[:260] for line in lines if re.search(r"Walker|Can't keep up", line))[-9000:], flush=True)
                 raise
             finally:
                 for client in clients.values():
@@ -256,6 +263,7 @@ def main():
             anvil(server, clients)
         falls(server, "ours")
         ask(server, f"item replace entity Walker armor.feet with {BOOTS}", "Replaced a slot")
+        print("AT    the end:", place(server, "Walker"), flush=True)
     session("ours", after)
     session("ours-again", lambda server, clients: (gear(server, True) if args.world == "existing" else None, walk(server, clients, "ours after a restart")))
     print(f"OK    two players in {'an existing' if args.world == 'existing' else 'a new'} world", flush=True)
