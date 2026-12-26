@@ -19,9 +19,21 @@ for player in Walker Watcher; do
   printf '%s\n' onboardAccessibility:false skipMultiplayerWarning:true pauseOnLostFocus:false tutorialStep:none \
     narrator:0 renderDistance:4 simulationDistance:5 maxFps:30 graphicsMode:0 soundCategory_master:0.0 > "run-$player/options.txt"
   echo 'earlyWindowControl = false' > "run-$player/config/fml.toml"
-  gradle --no-daemon "runClient$player" "${extra[@]}" < /dev/null > "players-$mode-$player.log" 2>&1 & clients+=($!)
+  # Each client unpacks the same graphics libraries when it starts, so each needs a temporary folder of its own.
+  mkdir -p "run-$player/tmp"
+  JAVA_TOOL_OPTIONS="-Djava.io.tmpdir=$PWD/run-$player/tmp" \
+    gradle --no-daemon "runClient$player" "${extra[@]}" < /dev/null > "players-$mode-$player.log" 2>&1 & clients+=($!)
 done
 code=0
+# A client that is gone before the server has finished never comes back: tell run-server.sh, which waits for this line.
+while kill -0 "$server" 2>/dev/null; do
+  for client in "${clients[@]}"; do
+    if ! kill -0 "$client" 2>/dev/null && ! grep -qF '[PROBE] COMPLETE' "players-$mode-server.log"; then
+      echo '[PROBE] FAILED a client ended too early' >> "players-$mode-server.log"
+    fi
+  done
+  sleep 2
+done
 wait "$server" || code=$?
 for ((s = 0; s < 20; s++)); do sleep 1; done
 kill "${clients[@]}" 2>/dev/null
@@ -30,6 +42,7 @@ if [ "$code" -ne 0 ]; then
     echo "--- $player"
     grep -nE -A 12 '(ERROR|FATAL)\]|error:|What went wrong' "players-$mode-$player.log" | head -n 80 | cut -c1-300
     tail -n 25 "players-$mode-$player.log" | cut -c1-300
+    head -n 60 "run-$player"/crash-reports/*.txt 2>/dev/null | cut -c1-300
   done
   exit 1
 fi
