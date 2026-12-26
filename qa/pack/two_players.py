@@ -90,7 +90,7 @@ def lanes(server):
         while ask(server, f"execute if loaded {corner}", r"Test (passed|failed)").group(1) != "passed":
             require(time.monotonic() < end, f"never generated {corner}")
             time.sleep(2)
-    ask(server, "fill 34 299 2 62 299 40 minecraft:stone", "Successfully filled")
+    ask(server, "fill 34 299 2 62 299 40 minecraft:bedrock", "Successfully filled")
     ask(server, "fill 34 300 2 62 305 40 minecraft:air", "Successfully filled|No blocks")
     ask(server, "fill 38 300 14 42 302 20 minecraft:oak_leaves[persistent=true]", "Successfully filled")
     ask(server, "fill 38 300 26 42 302 26 minecraft:stone", "Successfully filled")
