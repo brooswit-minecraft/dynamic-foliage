@@ -65,8 +65,9 @@ wall = 15.7 if passes else 5.7
 for view in (server["furthestX"], server["endX"], walker["walkerFurthestX"], walker["walkerEndX"], watcher["walkerEndX"]):
     assert wall - 0.2 < view < wall + 0.05, f"the walker got to {view}"
 # The game smooths how others move, with or without this mod: on a slow machine an onlooker's picture of somebody
-# still walking can run a little ahead and come back. It never shows them inside the wall.
-assert wall - 0.2 < watcher["walkerFurthestX"] < wall + 0.5, f"the onlooker saw the walker at {watcher['walkerFurthestX']}"
+# still walking can run a little ahead and come back (5.833 at most so far). The block's face is at wall + 0.3, and the
+# middle of the walker has to stay short of it.
+assert wall - 0.2 < watcher["walkerFurthestX"] < wall + 0.3, f"the onlooker saw the walker at {watcher['walkerFurthestX']}"
 assert walker["leavesSolid"] != passes and watcher["leavesSolid"] != passes, "a client sees the leaves differently"
 assert walker["pulledBack"] == 0, "the server pulled the walker back"
 P
