@@ -26,8 +26,10 @@ CODE = 'io/github/brooswitminecraft/dynamicfoliage/'
 # All that may be in the jar, besides folders.
 ALLOWED = re.compile(
     r'META-INF/(MANIFEST\.MF|neoforge\.mods\.toml)|LICENSE|pack\.mcmeta|dynamicfoliage\.mixins\.json'
-    r'|' + re.escape(CODE) + r'[\w/$-]+\.class|(data|assets)/(dynamicfoliage|minecraft)/[\w/.-]+\.json')
-NEEDED = ['META-INF/neoforge.mods.toml', 'LICENSE', 'dynamicfoliage.mixins.json', CODE + 'DynamicFoliage.class']
+    r'|' + re.escape(CODE) + r'[\w/$-]+\.class|(data|assets)/(dynamicfoliage|minecraft)/[\w/.-]+\.json'
+    r'|data/passablefoliage/enchantment/leaf_walker\.json')
+NEEDED = ['META-INF/neoforge.mods.toml', 'LICENSE', 'dynamicfoliage.mixins.json', CODE + 'DynamicFoliage.class',
+          'data/passablefoliage/enchantment/leaf_walker.json']
 
 
 class Refused(Exception):

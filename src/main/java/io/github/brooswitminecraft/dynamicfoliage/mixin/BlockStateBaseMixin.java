@@ -2,6 +2,7 @@ package io.github.brooswitminecraft.dynamicfoliage.mixin;
 
 import io.github.brooswitminecraft.dynamicfoliage.FoliageCreatures;
 import io.github.brooswitminecraft.dynamicfoliage.FoliageState;
+import io.github.brooswitminecraft.dynamicfoliage.LeafWalker;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.BlockGetter;
@@ -74,7 +75,7 @@ public abstract class BlockStateBaseMixin implements FoliageState {
             at = @At("HEAD"), cancellable = true)
     private void dynamicfoliage$noCollision(final BlockGetter level, final BlockPos pos, final CollisionContext context,
                                             final CallbackInfoReturnable<VoxelShape> cir) {
-        if (this.dynamicfoliage$passable) {
+        if (this.dynamicfoliage$passable && !LeafWalker.standsOn(pos, context)) {
             cir.setReturnValue(Shapes.empty());
         }
     }
