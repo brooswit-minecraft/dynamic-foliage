@@ -1,0 +1,275 @@
+# Builds and checks. Publishes nothing: see docs/releasing.md.
+#
+# A release needs this to be green on main, so on main nothing here depends on GitHub's artifact storage: the checks hand
+# their measurements on as job outputs. Pull requests store the whole logs, and still pass when the storage is full.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build and unit tests
+    runs-on: ${{ github.repository == 'brooswit-minecraft/dynamic-foliage-private' && github.event_name == 'push' && github.ref == 'refs/heads/main' && 'dynamic-foliage-private-1511860926' || 'ubuntu-24.04' }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { ref: "${{ github.sha }}", persist-credentials: false }
+      - name: Verify private main runner and exact checkout
+        if: runner.environment == 'self-hosted'
+        run: |
+          test "$RUNNER_NAME" = vmi3876597-dynamic-foliage
+          test "$(id -un)" = foliageci
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test ! -r /var/lib/unity-ci
+          test ! -r /var/lib/personal-ci
+          test ! -S /run/docker.sock
+      - name: Everything a release needs is on this machine
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: tools/release/runner-ready.sh
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with: { distribution: temurin, java-version: '21' }
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb
+        with: { gradle-version: '8.8' }
+      - run: gradle --no-daemon --stacktrace clean build
+      - name: The jar holds only this mod
+        run: |
+          unzip -l build/libs/*.jar
+          if unzip -l build/libs/*.jar | grep -E 'ryanhcode|probe|\.jar$' | grep -v 'Archive:'; then
+            echo '::error::something in the jar does not belong there'; exit 1
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        with:
+          name: dynamicfoliage-${{ github.sha }}
+          path: build/libs/*.jar
+      - name: What a release of this commit would hold
+        env:
+          COMMIT: ${{ github.sha }}
+        run: |
+          python3 -m unittest discover -s tools/release -p 'test*.py'
+          version="$(python3 tools/release/release.py newest)"
+          for i in 1 2; do
+            gradle --no-daemon --quiet clean jar "-Pmod_version=$version"
+            python3 tools/release/release.py pack "$version" "$COMMIT" "build/libs/dynamicfoliage-$version.jar" "$RUNNER_TEMP/release-$i"
+          done
+          # Built twice, it has to be the same file.
+          diff -r "$RUNNER_TEMP/release-1" "$RUNNER_TEMP/release-2"
+          cat "$RUNNER_TEMP/release-1/notes.md"
+      - name: Hand that jar over in the log, as a release does
+        env:
+          PREFLIGHT_RUN: '0'
+        run: |
+          export TAG="v$(python3 tools/release/release.py newest)"
+          python3 tools/release/handoff.py make rehearsal "$RUNNER_TEMP/release-1" "$RUNNER_TEMP/release-2" "$RUNNER_TEMP/rehearsal"
+          python3 tools/release/handoff.py emit rehearsal "$RUNNER_TEMP/rehearsal"
+
+  checks:
+    name: In-game checks (${{ matrix.mode }})
+    runs-on: ${{ github.repository == 'brooswit-minecraft/dynamic-foliage-private' && github.event_name == 'push' && github.ref == 'refs/heads/main' && 'dynamic-foliage-private-1511860926' || 'ubuntu-24.04' }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: ['on', 'off', 'absent']
+    # Each mode fills its own and leaves the others empty.
+    outputs:
+      measured-on: ${{ steps.measured.outputs.on }}
+      measured-off: ${{ steps.measured.outputs.off }}
+      measured-absent: ${{ steps.measured.outputs.absent }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { ref: "${{ github.sha }}", persist-credentials: false }
+      - name: Verify private main runner and exact checkout
+        if: runner.environment == 'self-hosted'
+        run: |
+          test "$RUNNER_NAME" = vmi3876597-dynamic-foliage
+          test "$(id -un)" = foliageci
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test ! -r /var/lib/unity-ci
+          test ! -r /var/lib/personal-ci
+          test ! -S /run/docker.sock
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with: { distribution: temurin, java-version: '21' }
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb
+        with: { gradle-version: '8.8' }
+      - name: Settings of this run
+        if: matrix.mode == 'off'
+        run: |
+          mkdir -p run/defaultconfigs run/world/serverconfig
+          echo 'enabled = false' | tee run/defaultconfigs/dynamicfoliage-server.toml run/world/serverconfig/dynamicfoliage-server.toml
+      - run: tools/ci/run-server.sh checks "checks-${{ matrix.mode }}.log" ${{ matrix.mode == 'absent' && '-PomitFoliage' || '' }}
+      - name: What was measured, for the results job
+        id: measured
+        run: |
+          set -euo pipefail
+          lines="$(grep -F '[PROBE] ' "checks-${{ matrix.mode }}.log" | gzip -n9 | base64 -w0)"
+          echo "${{ matrix.mode }}=$lines" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always() && github.event_name == 'pull_request'
+        continue-on-error: true
+        with:
+          name: checks-${{ matrix.mode }}
+          path: checks-${{ matrix.mode }}.log
+      - name: Our own Layered Blocks, from its release
+        if: matrix.mode == 'on'
+        run: |
+          file=layeredslopes-0.13.0.jar
+          curl -fsSLO "https://github.com/brooswit-minecraft/layered-blocks/releases/download/v0.13.0/$file"
+          echo "d1095eb8de3e0a98c24215567e66f6dc22947b4b5ce3f9c6191375882bd40b8a  $file" | sha256sum -c
+      - name: Old snow stays on leaves
+        if: matrix.mode == 'on'
+        run: tools/ci/snow.sh layeredslopes-0.13.0.jar
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always() && github.event_name == 'pull_request' && matrix.mode == 'on'
+        continue-on-error: true
+        with:
+          name: snow
+          path: snow-*.log
+
+  judge:
+    name: In-game results
+    needs: checks
+    runs-on: ${{ github.repository == 'brooswit-minecraft/dynamic-foliage-private' && github.event_name == 'push' && github.ref == 'refs/heads/main' && 'dynamic-foliage-private-1511860926' || 'ubuntu-24.04' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { ref: "${{ github.sha }}", persist-credentials: false }
+      - name: Verify private main runner and exact checkout
+        if: runner.environment == 'self-hosted'
+        run: |
+          test "$RUNNER_NAME" = vmi3876597-dynamic-foliage
+          test "$(id -un)" = foliageci
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test ! -r /var/lib/unity-ci
+          test ! -r /var/lib/personal-ci
+          test ! -S /run/docker.sock
+      - name: What the three runs measured
+        env:
+          MEASURED_ON: ${{ needs.checks.outputs.measured-on }}
+          MEASURED_OFF: ${{ needs.checks.outputs.measured-off }}
+          MEASURED_ABSENT: ${{ needs.checks.outputs.measured-absent }}
+        run: |
+          set -euo pipefail
+          for mode in ON OFF ABSENT; do
+            name="MEASURED_$mode"
+            test -n "${!name}"
+            base64 -d <<< "${!name}" | gzip -d > "checks-${mode,,}.log"
+            test -s "checks-${mode,,}.log"
+          done
+      - run: python3 tools/ci/check_probe.py checks-on.log checks-off.log checks-absent.log
+
+  players:
+    name: Two players (${{ matrix.mode }})
+    runs-on: ${{ github.repository == 'brooswit-minecraft/dynamic-foliage-private' && github.event_name == 'push' && github.ref == 'refs/heads/main' && 'dynamic-foliage-private-1511860926' || 'ubuntu-24.04' }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: ['on', 'absent']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { ref: "${{ github.sha }}", persist-credentials: false }
+      - name: Verify private main runner and exact checkout
+        if: runner.environment == 'self-hosted'
+        run: |
+          test "$RUNNER_NAME" = vmi3876597-dynamic-foliage
+          test "$(id -un)" = foliageci
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test ! -r /var/lib/unity-ci
+          test ! -r /var/lib/personal-ci
+          test ! -S /run/docker.sock
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with: { distribution: temurin, java-version: '21' }
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb
+        with: { gradle-version: '8.8' }
+      - name: A screen without a monitor
+        if: runner.environment == 'github-hosted'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb xauth libgl1-mesa-dri libopenal1
+      - name: Verify preinstalled private headless rendering tools
+        if: runner.environment == 'self-hosted'
+        run: |
+          command -v xvfb-run
+          dpkg-query -W -f='${Status}\n' xvfb xauth libgl1-mesa-dri libopenal1 | grep -cxF 'install ok installed' | grep -qx 4
+      - run: xvfb-run -a -s "-screen 0 1280x720x24" tools/ci/players.sh ${{ matrix.mode }}
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always() && github.event_name == 'pull_request'
+        continue-on-error: true
+        with:
+          name: players-${{ matrix.mode }}
+          path: players-*.log
+
+  without-sable:
+    name: Refuses to load without Sable
+    runs-on: ${{ github.repository == 'brooswit-minecraft/dynamic-foliage-private' && github.event_name == 'push' && github.ref == 'refs/heads/main' && 'dynamic-foliage-private-1511860926' || 'ubuntu-24.04' }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { ref: "${{ github.sha }}", persist-credentials: false }
+      - name: Verify private main runner and exact checkout
+        if: runner.environment == 'self-hosted'
+        run: |
+          test "$RUNNER_NAME" = vmi3876597-dynamic-foliage
+          test "$(id -un)" = foliageci
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test ! -r /var/lib/unity-ci
+          test ! -r /var/lib/personal-ci
+          test ! -S /run/docker.sock
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with: { distribution: temurin, java-version: '21' }
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb
+        with: { gradle-version: '8.8' }
+      - run: tools/ci/refuses-without-sable.sh without-sable.log
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always() && github.event_name == 'pull_request'
+        continue-on-error: true
+        with:
+          name: without-sable
+          path: without-sable.log
+
+  cost:
+    name: Server cost, observability absent, off and on
+    runs-on: ${{ github.repository == 'brooswit-minecraft/dynamic-foliage-private' && github.event_name == 'push' && github.ref == 'refs/heads/main' && 'dynamic-foliage-private-1511860926' || 'ubuntu-24.04' }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { ref: "${{ github.sha }}", persist-credentials: false }
+      - name: Verify private main runner and exact checkout
+        if: runner.environment == 'self-hosted'
+        run: |
+          test "$RUNNER_NAME" = vmi3876597-dynamic-foliage
+          test "$(id -un)" = foliageci
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test ! -r /var/lib/unity-ci
+          test ! -r /var/lib/personal-ci
+          test ! -S /run/docker.sock
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with: { distribution: temurin, java-version: '21' }
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb
+        with: { gradle-version: '8.8' }
+      - name: Our own observability mod, from its release
+        run: |
+          file=sickos-observability-server-0.1.0.jar
+          curl -fsSLO "https://github.com/brooswit-minecraft/sickos-observability/releases/download/v0.1.0/$file"
+          echo "e7e8042cc958edaafcb0e06e389920d32b17675575487b8d716aa119d179bf9b  $file" | sha256sum -c
+      - run: tools/ci/cost.sh sickos-observability-server-0.1.0.jar
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always() && github.event_name == 'pull_request'
+        continue-on-error: true
+        with:
+          name: cost
+          path: cost-*

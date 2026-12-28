@@ -1,0 +1,84 @@
+name: Private validated release build
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        type: string
+        required: true
+      expected_sha:
+        type: string
+        required: true
+      preflight_run:
+        type: string
+        required: true
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: foliage-release-${{ inputs.tag }}
+  cancel-in-progress: false
+jobs:
+  release-build:
+    if: github.repository == 'brooswit-minecraft/dynamic-foliage-private' && github.repository_id == '1511860926' && github.event.repository.private && github.ref == 'refs/heads/main' && github.sha == inputs.expected_sha && github.actor == 'github-actions[bot]' && github.triggering_actor == 'github-actions[bot]'
+    runs-on: [dynamic-foliage-private-1511860926]
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Everything a release needs is on this machine
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: tools/release/runner-ready.sh
+      - name: Verify main and exact approved tag
+        shell: bash
+        env:
+          TAG: ${{ inputs.tag }}
+          EXPECTED_SHA: ${{ inputs.expected_sha }}
+          PREFLIGHT_RUN: ${{ inputs.preflight_run }}
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ && "$EXPECTED_SHA" =~ ^[a-f0-9]{40}$ && "$PREFLIGHT_RUN" =~ ^[0-9]+$ ]]
+          test "$GITHUB_SHA" = "$EXPECTED_SHA"
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          test "$(git cat-file -t "refs/tags/$TAG")" = commit
+          test "$(git rev-parse "refs/tags/$TAG")" = "$EXPECTED_SHA"
+          test ! -S /run/docker.sock
+          test ! -S /run/containerd/containerd.sock
+          java -version
+      - name: Build exact release and run tests
+        shell: bash
+        env:
+          TAG: ${{ inputs.tag }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python3 -m unittest discover -s tools/release -p 'test*.py'
+          python3 tools/release/release.py check-tagged "${TAG#v}" "$GITHUB_SHA"
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with: { distribution: temurin, java-version: '21' }
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb
+        with: { gradle-version: '8.8' }
+      - name: Exact version build and reproducibility
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          for i in 1 2; do
+            gradle --no-daemon --stacktrace clean build "-Pmod_version=${TAG#v}"
+            python3 tools/release/release.py pack "${TAG#v}" "$GITHUB_SHA" "build/libs/dynamicfoliage-${TAG#v}.jar" "$RUNNER_TEMP/release-$i"
+          done
+          diff -r "$RUNNER_TEMP/release-1" "$RUNNER_TEMP/release-2"
+      - name: Produce immutable asset and receipt
+        shell: bash
+        env:
+          TAG: ${{ inputs.tag }}
+          PREFLIGHT_RUN: ${{ inputs.preflight_run }}
+        run: |
+          set -euo pipefail
+          python3 tools/release/handoff.py make release "$RUNNER_TEMP/release-1" "$RUNNER_TEMP/release-2" release-output
+      # The publisher reads the jar and its receipt out of this step's log, with receive.py. Nothing is stored as an artifact.
+      - name: Hand the asset and receipt over in this log
+        run: python3 tools/release/handoff.py emit release release-output

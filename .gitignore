@@ -1,0 +1,9 @@
+.gradle/
+build/
+run/
+run-*/
+.idea/
+*.iml
+__pycache__/
+*.log
+server.stdin
